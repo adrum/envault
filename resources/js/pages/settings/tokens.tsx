@@ -34,7 +34,6 @@ export default function Tokens({ tokens }: { tokens: TokenData[] }) {
   const { flash } = usePage().props as any;
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
-  const [deleteId, setDeleteId] = useState<number | null>(null);
 
   const newToken = flash?.newToken as string | undefined;
 

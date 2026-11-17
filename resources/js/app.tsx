@@ -18,7 +18,7 @@ configureEcho({
 
 const appName = import.meta.env.VITE_APP_NAME || "Envault";
 
-createInertiaApp({
+void createInertiaApp({
   title: (title) => (title ? `${title} - ${appName}` : appName),
   layout: (name) => {
     switch (true) {
@@ -39,7 +39,7 @@ createInertiaApp({
       import.meta.glob<ResolvedComponent>("./pages/**/*.tsx"),
     ),
   defaults: {
-    visitOptions: (href, options) => {
+    visitOptions: () => {
       return { viewTransition: true };
     },
   },

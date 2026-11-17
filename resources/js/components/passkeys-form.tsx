@@ -153,7 +153,7 @@ export default function PasskeysForm() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          register(form.data.name);
+          void register(form.data.name);
         }}
       >
         <div className="max-w-xl text-sm">

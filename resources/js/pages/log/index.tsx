@@ -101,7 +101,7 @@ export default function LogIndex({
     setCurrentFilters(newFilters);
     router.get(
       "/log",
-      Object.fromEntries(Object.entries(newFilters).filter(([_, v]) => v)),
+      Object.fromEntries(Object.entries(newFilters).filter(([, v]) => v)),
       { preserveState: true, replace: true },
     );
   };

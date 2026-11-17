@@ -189,7 +189,7 @@ const formatScalar = (v: unknown): string => {
   if (typeof v === "string") {
     return looksLikeJsonLiteral(v) ? `"${v}"` : formatEnvValue(v);
   }
-  return String(v);
+  return String(v as number);
 };
 
 const isContainer = (v: unknown): v is JsonContainer =>

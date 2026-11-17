@@ -91,7 +91,7 @@ export default function AppsIndex({
     };
     // Remove empty values
     const filtered = Object.fromEntries(
-      Object.entries(params).filter(([_, v]) => v),
+      Object.entries(params).filter(([, v]) => v),
     );
     router.get("/apps", filtered, { preserveState: true, replace: true });
   };

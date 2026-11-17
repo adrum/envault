@@ -104,7 +104,7 @@ export default function AppEdit({
   const [deleteConfirmName, setDeleteConfirmName] = useState("");
   const [saving, setSaving] = useState(false);
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
-  const [selectedRole, setSelectedRole] = useState<string>("collaborator");
+  const [selectedRole] = useState<string>("collaborator");
 
   // Environment state
   const [newEnvTypeId, setNewEnvTypeId] = useState<string | null>(null);

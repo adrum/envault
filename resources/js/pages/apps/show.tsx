@@ -455,7 +455,7 @@ export default function AppShow({
     };
 
     const proposed = { ...currentEnvValueMap(), [newKey]: newValue };
-    runWithWarnings(proposed, submit);
+    void runWithWarnings(proposed, submit);
   };
 
   const handleImport = () => {
@@ -622,7 +622,7 @@ export default function AppShow({
       }
       executeBulkSave(env);
     };
-    runWithWarnings(parseEnvToMap(env), proceed);
+    void runWithWarnings(parseEnvToMap(env), proceed);
   };
 
   const executeBulkSave = (envOverride?: string) => {

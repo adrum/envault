@@ -86,6 +86,12 @@ class App extends Model
         return $this->morphMany(LogEntry::class, 'loggable');
     }
 
+    /** @return HasMany<RotationRequest, $this> */
+    public function rotationRequests(): HasMany
+    {
+        return $this->hasMany(RotationRequest::class);
+    }
+
     /** @return HasMany<AppSetupToken, $this> */
     public function setup_tokens(): HasMany
     {

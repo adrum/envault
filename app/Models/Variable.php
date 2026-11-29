@@ -6,6 +6,7 @@ use App\Observers\VariableObserver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -70,6 +71,18 @@ class Variable extends Model
     public function app(): BelongsTo
     {
         return $this->belongsTo(App::class);
+    }
+
+    /** @return HasMany<RotationRequest, $this> */
+    public function rotationRequests(): HasMany
+    {
+        return $this->hasMany(RotationRequest::class);
+    }
+
+    /** @return HasOne<RotationRequest, $this> */
+    public function openRotationRequest(): HasOne
+    {
+        return $this->hasOne(RotationRequest::class)->whereNull('resolved_at')->latestOfMany();
     }
 
     /** @return BelongsTo<Environment, $this> */

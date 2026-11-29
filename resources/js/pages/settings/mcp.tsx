@@ -57,7 +57,7 @@ function scopeLabel(scopes: string[]): string {
     : "Read only";
 }
 
-export default function ClaudeSettings({
+export default function McpSettings({
   mcpUrl,
   connections,
 }: {
@@ -68,7 +68,7 @@ export default function ClaudeSettings({
 
   const revoke = () => {
     if (!revoking) return;
-    router.delete(`/settings/claude/${revoking.client_id}`, {
+    router.delete(`/settings/mcp/${revoking.client_id}`, {
       preserveScroll: true,
       onSuccess: () => setRevoking(null),
     });
@@ -76,13 +76,13 @@ export default function ClaudeSettings({
 
   return (
     <>
-      <Head title="Claude" />
+      <Head title="MCP" />
 
       <div className="space-y-8">
         <Heading
           variant="small"
-          title="Connect Claude"
-          description="Let Claude look up apps and flag exposed secrets for rotation. It never sees or changes secret values."
+          title="MCP server"
+          description="Connect an AI agent so it can look up apps and flag exposed secrets for rotation. It never sees or changes secret values."
         />
 
         <section className="space-y-3">
@@ -135,11 +135,22 @@ export default function ClaudeSettings({
 
         <section className="space-y-3">
           <Text fw={600} size="sm">
-            Teach Claude to use it
+            Other MCP clients
+          </Text>
+          <Text size="sm">
+            Any client that supports remote MCP servers over HTTP with OAuth
+            works the same way: add the server URL, let it register itself, then
+            approve the connection in the browser.
+          </Text>
+        </section>
+
+        <section className="space-y-3">
+          <Text fw={600} size="sm">
+            Agent instructions
           </Text>
           <Text size="sm" c="dimmed">
-            Add this line to your CLAUDE.md so Claude flags exposed secrets here
-            on its own:
+            Add this line to your CLAUDE.md or AGENTS.md so your agent flags
+            exposed secrets here on its own:
           </Text>
           <CopyField
             wrap
@@ -219,6 +230,6 @@ export default function ClaudeSettings({
   );
 }
 
-ClaudeSettings.layout = {
-  breadcrumbs: [{ title: "Claude", href: "/settings/claude" }],
+McpSettings.layout = {
+  breadcrumbs: [{ title: "MCP", href: "/settings/mcp" }],
 };

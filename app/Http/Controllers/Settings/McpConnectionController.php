@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 
-class ClaudeConnectionController extends Controller
+class McpConnectionController extends Controller
 {
     /**
      * How to connect Claude to the Envault MCP server, and the connections
@@ -35,7 +35,7 @@ class ClaudeConnectionController extends Controller
             ])
             ->values();
 
-        return Inertia::render('settings/claude', [
+        return Inertia::render('settings/mcp', [
             'mcpUrl' => route('mcp.server'),
             'connections' => $connections,
         ]);

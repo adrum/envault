@@ -27,9 +27,9 @@ test('the page shows the server url and only the signed-in person\'s connections
     connectClaude(User::factory()->create(), 'theirs');
 
     $this->actingAs($user)
-        ->get(route('claude-connections.index'))
+        ->get(route('mcp-connections.index'))
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('settings/claude')
+            ->component('settings/mcp')
             ->where('mcpUrl', url('/mcp'))
             ->has('connections', 1)
             ->where('connections.0.name', 'Claude'));
@@ -45,7 +45,7 @@ test('revoking a connection revokes only that person\'s tokens', function () {
     ])->save();
 
     $this->actingAs($user)
-        ->delete(route('claude-connections.destroy', $client->id))
+        ->delete(route('mcp-connections.destroy', $client->id))
         ->assertRedirect();
 
     expect(Passport::token()->find('mine')->revoked)->toBeTrue()

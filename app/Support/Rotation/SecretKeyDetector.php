@@ -27,7 +27,7 @@ class SecretKeyDetector
     private const NOT_SECRETS = [
         'AUTH_GUARD', 'AUTH_PASSWORD_BROKER', 'AUTH_MODEL', 'PUSHER_APP_KEY',
         'VITE_PUSHER_APP_KEY', 'REVERB_APP_KEY', 'VITE_REVERB_APP_KEY',
-        'BCRYPT_ROUNDS', 'SESSION_ENCRYPT', 'APP_PREVIOUS_KEYS',
+        'BCRYPT_ROUNDS', 'SESSION_ENCRYPT', 'APP_PREVIOUS_KEYS', 'STRIPE_KEY',
     ];
 
     public function isSecret(string $key): bool
@@ -43,6 +43,11 @@ class SecretKeyDetector
         }
 
         $segments = preg_split('/[^A-Z0-9]+/', $normalized) ?: [];
+
+        // Publishable and public keys are meant to be exposed (e.g. STRIPE_PUBLISHABLE_KEY).
+        if (array_intersect($segments, ['PUBLISHABLE', 'PUBLIC', 'PUB']) !== []) {
+            return false;
+        }
 
         foreach ($segments as $segment) {
             if (in_array($segment, self::SECRET_FRAGMENTS, true)) {

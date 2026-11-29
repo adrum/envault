@@ -77,6 +77,8 @@ test('flagging an environment without a selection flags only secret-looking keys
     makeVariable($this->vault, $this->environmentId, 'APP_KEY', 'base64:abc');
     makeVariable($this->vault, $this->environmentId, 'DB_PASSWORD', 'hunter2');
     makeVariable($this->vault, $this->environmentId, 'VITE_REVERB_APP_KEY', 'public');
+    makeVariable($this->vault, $this->environmentId, 'STRIPE_KEY', 'pk_live_publishable');
+    makeVariable($this->vault, $this->environmentId, 'STRIPE_PUBLISHABLE_KEY', 'pk_live_publishable');
 
     $this->actingAs($this->collaborator)
         ->post(route('rotations.store-app', $this->vault), [

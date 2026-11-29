@@ -243,3 +243,35 @@ it('lists open rotation requests on visible apps only', function () {
 
     expect(collect($requests)->pluck('key')->all())->toBe(['STRIPE_SECRET']);
 });
+
+it('never returns a stored value or echoes a raw secret from any tool', function () {
+    $current = mcpVariable($this->billing, $this->billingEnv, 'STRIPE_SECRET', 'sk_live_previous_value', 'sk_live_current_value');
+    mcpVariable($this->billing, $this->billingEnv, 'APP_KEY', 'base64:stored_app_key_value');
+    Passport::actingAs($this->collaborator, ['mcp:use']);
+
+    $generationId = callTool('propose-rotation-flags-tool', ['reason' => 'Leak', 'app' => $this->billing->slug])
+        ->json('result.structuredContent.generation_id');
+
+    $responses = [
+        callTool('get-started-tool'),
+        callTool('list-apps-tool'),
+        callTool('list-variables-tool', ['app' => $this->billing->slug]),
+        callTool('match-secret-tool', ['sha256_hashes' => [hash('sha256', 'sk_live_current_value'), hash('sha256', 'sk_live_previous_value')]]),
+        callTool('match-secret-tool', ['sha256_hashes' => ['sk_live_raw_secret_sent_by_mistake']]),
+        callTool('propose-rotation-flags-tool', ['reason' => 'Leak', 'variable_ids' => [$current->id]]),
+        callTool('propose-rotation-flags-tool', ['reason' => 'Leak', 'sha256_hashes' => ['sk_live_raw_secret_sent_by_mistake']]),
+        callTool('apply-rotation-flags-tool', ['generation_id' => $generationId]),
+        callTool('list-rotation-requests-tool'),
+    ];
+
+    foreach ($responses as $response) {
+        $response->assertOk();
+
+        expect($response->getContent())
+            ->not->toContain('sk_live_current')
+            ->not->toContain('sk_live_previous')
+            ->not->toContain('stored_app_key')
+            ->not->toContain('sk_live_raw')
+            ->not->toContain('latest_version');
+    }
+});

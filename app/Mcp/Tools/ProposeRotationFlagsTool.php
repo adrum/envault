@@ -61,9 +61,10 @@ class ProposeRotationFlagsTool extends Tool
         if (isset($modes['sha256_hashes'])) {
             $hashes = array_map('strtolower', $validated['sha256_hashes']);
 
-            foreach ($hashes as $hash) {
+            // Report positions only: an invalid entry may be a raw secret sent by mistake.
+            foreach ($hashes as $position => $hash) {
                 if (!SecretFingerprint::isDigest($hash)) {
-                    $problems[] = 'sha256_hashes: "' . substr($hash, 0, 12) . '…" is not a SHA-256 hex digest. Hash the raw value; never send the value itself.';
+                    $problems[] = "sha256_hashes: entry {$position} is not a SHA-256 hex digest. Hash the raw value locally; never send the value itself.";
                 }
             }
 

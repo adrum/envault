@@ -27,10 +27,11 @@ class MatchSecretTool extends Tool
             'sha256_hashes.*' => ['string'],
         ]);
 
-        $invalid = array_values(array_filter($validated['sha256_hashes'], fn ($hash) => !SecretFingerprint::isDigest($hash)));
+        // Report positions only: an invalid entry may be a raw secret sent by mistake.
+        $invalidPositions = array_keys(array_filter($validated['sha256_hashes'], fn ($hash) => !SecretFingerprint::isDigest($hash)));
 
-        if ($invalid !== []) {
-            return Response::error('These are not SHA-256 hex digests (64 hex characters): ' . implode(', ', array_map(fn ($hash) => substr($hash, 0, 12) . '…', $invalid)) . '. Hash the raw value first; never send the value itself.');
+        if ($invalidPositions !== []) {
+            return Response::error('sha256_hashes entries ' . implode(', ', $invalidPositions) . ' are not SHA-256 hex digests (64 hex characters). Hash the raw value locally first; never send the value itself.');
         }
 
         $matches = $matcher->match($this->access($request), array_map('strtolower', $validated['sha256_hashes']));

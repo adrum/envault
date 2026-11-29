@@ -34,7 +34,9 @@
 
     <title inertia>{{ config('app.name', 'Envault') }}</title>
 
+    <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/images/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=fira-mono:400,500,700|inter:400,500,600,700" rel="stylesheet" />

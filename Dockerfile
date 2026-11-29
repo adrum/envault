@@ -1,7 +1,11 @@
 # syntax=docker/dockerfile:1.7
 
+# The vendor, codegen and frontend stages produce the same files on every
+# architecture, so they run once on the build machine's own platform and are
+# copied into each target image. Only the runtime stage is built per platform.
+
 # ----- Stage 1: PHP dependencies -----
-FROM composer:2 AS vendor
+FROM --platform=$BUILDPLATFORM composer:2 AS vendor
 WORKDIR /app
 
 ENV COMPOSER_CACHE_DIR=/tmp/composer-cache
@@ -17,7 +21,7 @@ RUN --mount=type=cache,target=/tmp/composer-cache \
     --optimize-autoloader
 
 # ----- Stage 2: Generate wayfinder + typescript artifacts -----
-FROM dunglas/frankenphp:1.13.4-php8.4-alpine@sha256:3a08d1149de6ae3df14058c6059ce5dbce0b64263c692b83f071b56a2df31d7b AS codegen
+FROM --platform=$BUILDPLATFORM dunglas/frankenphp:1.13.4-php8.4-alpine@sha256:3a08d1149de6ae3df14058c6059ce5dbce0b64263c692b83f071b56a2df31d7b AS codegen
 WORKDIR /app
 
 RUN install-php-extensions bcmath intl pcntl pdo_mysql pdo_pgsql redis sodium zip
@@ -31,7 +35,7 @@ RUN cp .env.example .env \
     && php artisan typescript:enums || true
 
 # ----- Stage 3: Frontend build -----
-FROM node:22-alpine AS frontend
+FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend
 WORKDIR /app
 
 ENV DOCKER=1

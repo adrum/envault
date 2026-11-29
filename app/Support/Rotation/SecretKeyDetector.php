@@ -42,7 +42,14 @@ class SecretKeyDetector
             return false;
         }
 
-        $segments = preg_split('/[^A-Z0-9]+/', $normalized) ?: [];
+        // Split camelCase and PascalCase too (.NET style keys such as
+        // MailSettings__SmtpPassword or Storage__ConnectionString).
+        $words = preg_replace(['/([a-z0-9])([A-Z])/', '/([A-Z]+)([A-Z][a-z])/'], '$1_$2', trim($key)) ?? trim($key);
+        $segments = preg_split('/[^A-Z0-9]+/', strtoupper($words)) ?: [];
+
+        if (str_contains(implode('', $segments), 'CONNECTIONSTRING')) {
+            return true;
+        }
 
         // Publishable and public keys are meant to be exposed (e.g. STRIPE_PUBLISHABLE_KEY).
         if (array_intersect($segments, ['PUBLISHABLE', 'PUBLIC', 'PUB']) !== []) {

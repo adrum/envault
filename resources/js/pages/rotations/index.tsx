@@ -38,6 +38,8 @@ export default function RotationsIndex({
 
   const appUrl = (request: RotationRow) =>
     `/apps/${request.app.id}?env=${request.variable.environment_id}`;
+  const variableUrl = (request: RotationRow) =>
+    `${appUrl(request)}&variable=${request.variable.id}`;
 
   return (
     <>
@@ -79,19 +81,27 @@ export default function RotationsIndex({
                   >
                     <td className="px-4 py-3 sm:px-6">
                       <Link
-                        href={appUrl(request)}
+                        href={variableUrl(request)}
                         className="font-mono text-sm font-medium text-primary hover:underline"
                       >
                         {request.variable.key}
                       </Link>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap sm:px-6">
-                      <Text size="sm">{request.app.name}</Text>
+                      <Link
+                        href={`/apps/${request.app.id}`}
+                        className="block text-sm text-gray-900 hover:underline dark:text-gray-100"
+                      >
+                        {request.app.name}
+                      </Link>
                       {request.environment && (
                         <Badge
                           size="xs"
                           variant="light"
                           color={request.environment.color ?? "gray"}
+                          component={Link}
+                          href={appUrl(request)}
+                          className="cursor-pointer"
                         >
                           {request.environment.label}
                         </Badge>

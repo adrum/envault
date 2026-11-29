@@ -366,6 +366,23 @@ export default function AppShow({
     setModalMode("view");
   };
 
+  // Open a variable linked with ?variable={id} (e.g. from the rotations page) once on load.
+  useEffect(() => {
+    const variableId = new URLSearchParams(window.location.search).get(
+      "variable",
+    );
+    const linked = app.environments
+      .flatMap((env) => env.variables)
+      .find((v) => String(v.id) === variableId);
+    if (linked) {
+      openViewModal(linked);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("variable");
+      window.history.replaceState({}, "", url.toString());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Switch to edit mode
   const switchToEdit = () => {
     setModalMode("edit");

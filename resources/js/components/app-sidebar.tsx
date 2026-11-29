@@ -4,6 +4,7 @@ import type { NavItem } from "@/types";
 import {
   faBoxesStacked,
   faClipboardList,
+  faRotate,
   faUsers,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
@@ -46,6 +47,11 @@ export function AppSidebar({
       title: "Apps",
       href: "/apps",
       icon: faBoxesStacked,
+    },
+    {
+      title: "Rotations",
+      href: "/rotations",
+      icon: faRotate,
     },
     ...(can.administrate
       ? [

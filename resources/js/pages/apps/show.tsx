@@ -1,4 +1,11 @@
 import { AppColor } from "@/colors";
+import {
+  DismissRotationModal,
+  FlagRotationModal,
+  requesterName,
+  type RotationCandidate,
+  type RotationRequestSummary,
+} from "@/components/rotation-modals";
 import { WarningsModal, type Warning } from "@/components/warnings-modal";
 import {
   duplicateActiveKeys,
@@ -19,6 +26,7 @@ import {
   faChevronRight,
   faClipboard,
   faPencil,
+  faRotate,
   faRotateLeft,
   faTrash,
   faUpload,
@@ -27,6 +35,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Head, Link, router, setLayoutProps, usePage } from "@inertiajs/react";
 import {
   ActionIcon,
+  Alert,
   Badge,
   Button,
   Code,
@@ -39,6 +48,7 @@ import {
   Text,
   Textarea,
   TextInput,
+  Tooltip,
 } from "@mantine/core";
 import { useDisclosure, useWindowEvent } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
@@ -112,6 +122,8 @@ type Variable = {
   comment_prefix: string | null;
   latest_version: VariableVersion | null;
   versions: VariableVersion[];
+  looks_secret: boolean;
+  open_rotation_request: RotationRequestSummary | null;
 };
 
 type EnvironmentType = {
@@ -144,11 +156,13 @@ export default function AppShow({
   setupTokens,
   canManage,
   canCreateVariable,
+  canDismissRotation,
 }: {
   app: AppData;
   setupTokens: Record<number, string>;
   canManage: boolean;
   canCreateVariable: boolean;
+  canDismissRotation: boolean;
 }) {
   const initialEnvId = (() => {
     if (typeof window !== "undefined") {
@@ -189,6 +203,33 @@ export default function AppShow({
 
   // Delete confirmation
   const [deleteVariable, setDeleteVariable] = useState<Variable | null>(null);
+
+  // Rotation flags
+  const [flagTarget, setFlagTarget] =
+    useState<React.ComponentProps<typeof FlagRotationModal>["target"]>(null);
+  const [dismissTarget, setDismissTarget] = useState<Variable | null>(null);
+  const rotationCandidates: RotationCandidate[] = (currentEnv?.variables ?? [])
+    .filter((v) => v.key !== "")
+    .map((v) => ({
+      id: v.id,
+      key: v.key,
+      looks_secret: v.looks_secret,
+      open_rotation_request: v.open_rotation_request,
+    }));
+  const openFlagCount = rotationCandidates.filter(
+    (v) => v.open_rotation_request,
+  ).length;
+
+  // Keep the open variable modal in sync after a flag or dismissal reloads props.
+  useEffect(() => {
+    setSelectedVariable((current) => {
+      if (!current) return current;
+      const fresh = app.environments
+        .flatMap((env) => env.variables)
+        .find((v) => v.id === current.id);
+      return fresh ?? current;
+    });
+  }, [app]);
 
   // Create form
   const [newKey, setNewKey] = useState("");
@@ -765,6 +806,34 @@ export default function AppShow({
             )}
           </div>
           <Group gap="xs">
+            {openFlagCount > 0 && (
+              <Badge
+                variant="light"
+                color="orange"
+                leftSection={<FontAwesomeIcon icon={faRotate} />}
+              >
+                {openFlagCount} to rotate
+              </Badge>
+            )}
+            {rotationCandidates.length > 0 && currentEnv && (
+              <Button
+                variant="subtle"
+                size="xs"
+                color="orange"
+                leftSection={<FontAwesomeIcon icon={faRotate} />}
+                onClick={() =>
+                  setFlagTarget({
+                    kind: "environment",
+                    appId: app.id,
+                    environmentId: currentEnv.id,
+                    environmentLabel: currentEnv.label,
+                    variables: rotationCandidates,
+                  })
+                }
+              >
+                Flag for rotation
+              </Button>
+            )}
             <Button
               variant="subtle"
               size="xs"
@@ -844,9 +913,22 @@ export default function AppShow({
                         </Badge>
                       </Group>
                     ) : (
-                      <Text size="sm" fw={500} className="text-primary!">
-                        {variable.key}
-                      </Text>
+                      <Group gap="xs">
+                        <Text size="sm" fw={500} className="text-primary!">
+                          {variable.key}
+                        </Text>
+                        {variable.open_rotation_request && (
+                          <Tooltip
+                            label={`Flagged by ${requesterName(variable.open_rotation_request)} on ${new Date(variable.open_rotation_request.created_at).toLocaleDateString()}: ${variable.open_rotation_request.reason}`}
+                            multiline
+                            maw={320}
+                          >
+                            <Badge size="xs" variant="light" color="orange">
+                              Rotate
+                            </Badge>
+                          </Tooltip>
+                        )}
+                      </Group>
                     )}
                     <Text size="xs" c="dimmed" mt={2}>
                       {variable.latest_version
@@ -944,6 +1026,37 @@ export default function AppShow({
                 </Badge>
               )}
             </Group>
+            {selectedVariable.open_rotation_request && (
+              <Alert
+                color="orange"
+                mb="md"
+                title="Needs rotation"
+                icon={<FontAwesomeIcon icon={faRotate} />}
+              >
+                <Text size="sm">
+                  {selectedVariable.open_rotation_request.reason}
+                </Text>
+                <Text size="xs" c="dimmed" mt={4}>
+                  Flagged by{" "}
+                  {requesterName(selectedVariable.open_rotation_request)} on{" "}
+                  {new Date(
+                    selectedVariable.open_rotation_request.created_at,
+                  ).toLocaleDateString()}
+                  . Saving a new value clears this flag.
+                </Text>
+                {canDismissRotation && (
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    color="gray"
+                    mt="xs"
+                    onClick={() => setDismissTarget(selectedVariable)}
+                  >
+                    Dismiss as false positive
+                  </Button>
+                )}
+              </Alert>
+            )}
             <div className="border-t border-gray-200 dark:border-gray-700">
               {selectedVariable.key !== "" && (
                 <>
@@ -984,12 +1097,35 @@ export default function AppShow({
               <Button variant="outline" onClick={closeVariableModal}>
                 Close
               </Button>
-              <Button
-                leftSection={<FontAwesomeIcon icon={faPencil} />}
-                onClick={switchToEdit}
-              >
-                Edit
-              </Button>
+              <Group gap="xs">
+                {selectedVariable.key !== "" &&
+                  !selectedVariable.open_rotation_request && (
+                    <Button
+                      variant="subtle"
+                      color="orange"
+                      leftSection={<FontAwesomeIcon icon={faRotate} />}
+                      onClick={() =>
+                        setFlagTarget({
+                          kind: "variable",
+                          variable: {
+                            id: selectedVariable.id,
+                            key: selectedVariable.key,
+                            looks_secret: selectedVariable.looks_secret,
+                            open_rotation_request: null,
+                          },
+                        })
+                      }
+                    >
+                      Flag for rotation
+                    </Button>
+                  )}
+                <Button
+                  leftSection={<FontAwesomeIcon icon={faPencil} />}
+                  onClick={switchToEdit}
+                >
+                  Edit
+                </Button>
+              </Group>
             </div>
           </>
         )}
@@ -1415,6 +1551,17 @@ export default function AppShow({
         onConfirm={confirmWarnings}
         onGenerateAppKey={handleGenerateAppKey}
         loading={warningsLoading}
+      />
+
+      <FlagRotationModal
+        target={flagTarget}
+        onClose={() => setFlagTarget(null)}
+      />
+
+      <DismissRotationModal
+        request={dismissTarget?.open_rotation_request ?? null}
+        variableKey={dismissTarget?.key ?? ""}
+        onClose={() => setDismissTarget(null)}
       />
     </>
   );

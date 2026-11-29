@@ -36,7 +36,7 @@ class AppController extends Controller
 
         $apps = $query
             ->with('environments')
-            ->withCount('variables')
+            ->withCount(['variables', 'rotationRequests as open_rotation_requests_count' => fn ($q) => $q->open()])
             ->orderBy($sort, $direction)
             ->paginate(10)
             ->withQueryString();
@@ -59,7 +59,15 @@ class AppController extends Controller
 
         $app->load([
             'environments.variables.versions' => fn ($q) => $q->with('user:id,first_name,last_name')->latest(),
+            'environments.variables.openRotationRequest.requester:id,first_name,last_name',
         ]);
+
+        $secretDetector = app(\App\Support\Rotation\SecretKeyDetector::class);
+        foreach ($app->environments as $environment) {
+            foreach ($environment->variables as $variable) {
+                $variable->setAttribute('looks_secret', $variable->key !== '' && $secretDetector->isSecret($variable->key));
+            }
+        }
 
         // Generate setup tokens per environment for admins
         $setupTokens = [];
@@ -82,6 +90,7 @@ class AppController extends Controller
             'setupTokens' => $setupTokens,
             'canManage' => request()->user()->can('update', $app),
             'canCreateVariable' => request()->user()->can('createVariable', $app),
+            'canDismissRotation' => request()->user()->can('dismissRotation', $app),
         ]);
     }
 

@@ -31,6 +31,7 @@ type App = {
   id: number;
   name: string;
   variables_count: number;
+  open_rotation_requests_count: number;
   environments: Environment[];
 };
 
@@ -252,6 +253,16 @@ export default function AppsIndex({
                           {app.variables_count}{" "}
                           {app.variables_count === 1 ? "variable" : "variables"}
                         </Text>
+                        {app.open_rotation_requests_count > 0 && (
+                          <Badge
+                            size="xs"
+                            variant="light"
+                            color="orange"
+                            ml="xs"
+                          >
+                            {app.open_rotation_requests_count} to rotate
+                          </Badge>
+                        )}
                       </div>
                     </div>
                     <FontAwesomeIcon

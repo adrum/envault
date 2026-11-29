@@ -68,6 +68,14 @@ const actionData = [
       { value: "rolled_back", label: "Variable rolled back" },
     ],
   },
+  {
+    group: "Rotations",
+    items: [
+      { value: "rotation_requested", label: "Flagged for rotation" },
+      { value: "rotation_completed", label: "Rotation completed" },
+      { value: "rotation_dismissed", label: "Rotation flag dismissed" },
+    ],
+  },
 ];
 
 function formatDate(dateStr: string): string {

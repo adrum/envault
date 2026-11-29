@@ -258,3 +258,16 @@ test('one account can sign in through either provider', function () {
     // so the identity linked by the OIDC flow survives.
     expect($user->fresh()->oidc_sub)->toBe('sub-123');
 });
+
+test('signing in returns to the page that required it', function (string $callbackRoute, array $parameters) {
+    User::factory()->create(['email' => 'ada@example.com']);
+    fakeOidcUser();
+    fakePassportUser();
+
+    $this->withSession(['url.intended' => url('/oauth/authorize?client_id=abc')])
+        ->get(route($callbackRoute, $parameters))
+        ->assertRedirect(url('/oauth/authorize?client_id=abc'));
+})->with([
+    'oidc' => ['login.oidc.callback', ['connection' => 'sso']],
+    'socialite' => ['login.socialite.callback', ['driver' => 'laravelpassport']],
+]);

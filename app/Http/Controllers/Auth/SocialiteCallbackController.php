@@ -43,6 +43,6 @@ class SocialiteCallbackController
 
         Auth::guard()->loginUsingId($user->id, remember: $remembered);
 
-        return redirect()->route('dashboard');
+        return redirect()->intended(route('dashboard'));
     }
 }

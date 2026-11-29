@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Support\Rotation\SecretFingerprint;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,7 +21,10 @@ class VariableVersion extends Model
     {
         return Attribute::make(
             get: fn (string $value): string => decrypt($value),
-            set: fn (string $value): string => encrypt($value),
+            set: fn (string $value): array => [
+                'value' => encrypt($value),
+                'fingerprint' => app(SecretFingerprint::class)->forValue($value),
+            ],
         );
     }
 

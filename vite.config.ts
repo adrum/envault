@@ -8,29 +8,35 @@ import laravel from "laravel-vite-plugin";
 import { defineConfig, lazyPlugins } from "vite-plus";
 
 export default defineConfig({
-  // Loaded lazily so `vp check` and `vp test` never start the Laravel and
-  // Wayfinder plugins, which shell out to artisan.
-  plugins: lazyPlugins(() => [
-    laravel({
-      input: ["resources/css/app.css", "resources/js/app.tsx"],
-      ssr: "resources/js/ssr.tsx",
-      refresh: true,
-    }),
-    inertia({
-      ssr: false,
-    }),
-    react(),
-    tailwindcss(),
-    !process.env.CI &&
-      !process.env.DOCKER &&
-      wayfinder({
-        path: "resources/js/wayfinder",
-        formVariants: true,
-        command: process.env.CI
-          ? undefined
-          : "herd php artisan typescript:all; herd php artisan wayfinder:generate",
-      }),
-  ]),
+  // Loaded lazily so `vp check` never starts the Laravel and Wayfinder
+  // plugins, which shell out to artisan. Since vitest 5.1 the test runner
+  // resolves lazy plugins too, and laravel-vite-plugin refuses to start when
+  // CI is set, so unit tests (which need none of them) get no plugins.
+  plugins: lazyPlugins(() =>
+    process.env.VITEST
+      ? []
+      : [
+          laravel({
+            input: ["resources/css/app.css", "resources/js/app.tsx"],
+            ssr: "resources/js/ssr.tsx",
+            refresh: true,
+          }),
+          inertia({
+            ssr: false,
+          }),
+          react(),
+          tailwindcss(),
+          !process.env.CI &&
+            !process.env.DOCKER &&
+            wayfinder({
+              path: "resources/js/wayfinder",
+              formVariants: true,
+              command: process.env.CI
+                ? undefined
+                : "herd php artisan typescript:all; herd php artisan wayfinder:generate",
+            }),
+        ],
+  ),
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./resources/js", import.meta.url)),

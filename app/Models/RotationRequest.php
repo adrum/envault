@@ -10,6 +10,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
+/**
+ * @property RotationSource $source
+ * @property RotationResolution|null $resolution
+ * @property \Carbon\CarbonImmutable|null $resolved_at
+ */
 class RotationRequest extends Model
 {
     use HasFactory;

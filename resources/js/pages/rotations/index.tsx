@@ -1,17 +1,20 @@
 import { AppColor } from "@/colors";
 import {
   DismissRotationModal,
+  RotateModal,
   requesterName,
+  type RotateTarget,
   type RotationRequestSummary,
 } from "@/components/rotation-modals";
-import { faRotate } from "@fortawesome/free-solid-svg-icons";
+import { faEllipsis, faRotate } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Head, Link } from "@inertiajs/react";
-import { Badge, Button, Text } from "@mantine/core";
+import { ActionIcon, Badge, Button, Group, Menu, Text } from "@mantine/core";
 import { useState } from "react";
 
 type RotationRow = RotationRequestSummary & {
   can_dismiss: boolean;
+  can_rotate: boolean;
   variable: { id: number; key: string; app_id: number; environment_id: number };
   app: { id: number; name: string; slug: string };
   environment: { id: number; label: string; color: AppColor } | null;
@@ -22,7 +25,7 @@ function daysWaiting(createdAt: string): string {
     (Date.now() - new Date(createdAt).getTime()) / 86_400_000,
   );
   if (days <= 0) return "today";
-  return days === 1 ? "1 day" : `${days} days`;
+  return days === 1 ? "1 day ago" : `${days} days ago`;
 }
 
 export default function RotationsIndex({
@@ -31,6 +34,10 @@ export default function RotationsIndex({
   requests: RotationRow[];
 }) {
   const [dismissTarget, setDismissTarget] = useState<RotationRow | null>(null);
+  const [rotateTarget, setRotateTarget] = useState<RotateTarget | null>(null);
+
+  const appUrl = (request: RotationRow) =>
+    `/apps/${request.app.id}?env=${request.variable.environment_id}`;
 
   return (
     <>
@@ -52,7 +59,7 @@ export default function RotationsIndex({
             <table className="w-full">
               <thead>
                 <tr className="border-y border-gray-200 dark:border-gray-700">
-                  {["Variable", "App", "Reason", "Flagged", "Waiting", ""].map(
+                  {["Variable", "App", "Reason", "Flagged", ""].map(
                     (heading) => (
                       <th
                         key={heading}
@@ -72,13 +79,13 @@ export default function RotationsIndex({
                   >
                     <td className="px-4 py-3 sm:px-6">
                       <Link
-                        href={`/apps/${request.app.id}?env=${request.variable.environment_id}`}
+                        href={appUrl(request)}
                         className="font-mono text-sm font-medium text-primary hover:underline"
                       >
                         {request.variable.key}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 sm:px-6">
+                    <td className="px-4 py-3 whitespace-nowrap sm:px-6">
                       <Text size="sm">{request.app.name}</Text>
                       {request.environment && (
                         <Badge
@@ -90,32 +97,72 @@ export default function RotationsIndex({
                         </Badge>
                       )}
                     </td>
-                    <td className="max-w-sm px-4 py-3 sm:px-6">
+                    <td className="min-w-56 px-4 py-3 sm:px-6">
                       <Text size="sm" lineClamp={2}>
                         {request.reason}
                       </Text>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap sm:px-6">
                       <Text size="sm">{requesterName(request)}</Text>
-                      <Text size="xs" c="dimmed">
-                        {new Date(request.created_at).toLocaleDateString()}
+                      <Text
+                        size="xs"
+                        c="dimmed"
+                        title={new Date(request.created_at).toLocaleString()}
+                      >
+                        {daysWaiting(request.created_at)}
                         {request.source === "mcp" && " · via MCP"}
                       </Text>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap sm:px-6">
-                      <Text size="sm">{daysWaiting(request.created_at)}</Text>
-                    </td>
-                    <td className="px-4 py-3 text-right sm:px-6">
-                      {request.can_dismiss && (
-                        <Button
-                          size="compact-xs"
-                          variant="subtle"
-                          color="gray"
-                          onClick={() => setDismissTarget(request)}
-                        >
-                          Dismiss
-                        </Button>
-                      )}
+                    <td className="px-4 py-3 sm:px-6">
+                      <Group gap={4} justify="flex-end" wrap="nowrap">
+                        {request.can_rotate ? (
+                          <Button
+                            size="xs"
+                            leftSection={<FontAwesomeIcon icon={faRotate} />}
+                            onClick={() =>
+                              setRotateTarget({
+                                id: request.id,
+                                reason: request.reason,
+                                variableKey: request.variable.key,
+                                appName: request.app.name,
+                                environmentLabel:
+                                  request.environment?.label ?? null,
+                              })
+                            }
+                          >
+                            Rotate
+                          </Button>
+                        ) : (
+                          <Button
+                            size="xs"
+                            variant="default"
+                            component={Link}
+                            href={appUrl(request)}
+                          >
+                            Open app
+                          </Button>
+                        )}
+                        {request.can_dismiss && (
+                          <Menu position="bottom-end" withinPortal>
+                            <Menu.Target>
+                              <ActionIcon
+                                variant="subtle"
+                                color="gray"
+                                aria-label={`More actions for ${request.variable.key}`}
+                              >
+                                <FontAwesomeIcon icon={faEllipsis} />
+                              </ActionIcon>
+                            </Menu.Target>
+                            <Menu.Dropdown>
+                              <Menu.Item
+                                onClick={() => setDismissTarget(request)}
+                              >
+                                Dismiss as false positive
+                              </Menu.Item>
+                            </Menu.Dropdown>
+                          </Menu>
+                        )}
+                      </Group>
                     </td>
                   </tr>
                 ))}
@@ -132,6 +179,11 @@ export default function RotationsIndex({
           </div>
         )}
       </div>
+
+      <RotateModal
+        target={rotateTarget}
+        onClose={() => setRotateTarget(null)}
+      />
 
       <DismissRotationModal
         request={dismissTarget}

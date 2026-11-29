@@ -1,10 +1,15 @@
+import { generate as generateAppKey } from "@/wayfinder/actions/App/Http/Controllers/AppKeyController";
 import {
   dismiss,
+  rotate,
   storeForApp,
   storeForVariable,
 } from "@/wayfinder/actions/App/Http/Controllers/RotationRequestController";
+import { faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { router } from "@inertiajs/react";
 import {
+  Alert,
   Button,
   Checkbox,
   Group,
@@ -13,6 +18,7 @@ import {
   Stack,
   Text,
   Textarea,
+  TextInput,
 } from "@mantine/core";
 import { useEffect, useState } from "react";
 
@@ -56,10 +62,12 @@ export function FlagRotationModal({
   const [selected, setSelected] = useState<number[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
 
   useEffect(() => {
     setReason("");
     setError(null);
+    setFilter("");
     setSelected(
       target?.kind === "environment"
         ? target.variables
@@ -100,6 +108,31 @@ export function FlagRotationModal({
     }
   };
 
+  // The filter only changes what is shown; selections outside it are kept.
+  const query = filter.trim().toLowerCase();
+  const allCandidates = target?.kind === "environment" ? target.variables : [];
+  const shown = query
+    ? allCandidates.filter((v) => v.key.toLowerCase().includes(query))
+    : allCandidates;
+  const shownIds = new Set(shown.map((v) => v.id));
+  const hiddenSelected = selected.filter((id) => !shownIds.has(id)).length;
+  const selectableShown = shown.filter((v) => !v.open_rotation_request);
+  const allShownSelected =
+    selectableShown.length > 0 &&
+    selectableShown.every((v) => selected.includes(v.id));
+
+  const toggleShown = () =>
+    setSelected((current) =>
+      allShownSelected
+        ? current.filter((id) => !shownIds.has(id))
+        : [
+            ...current,
+            ...selectableShown
+              .map((v) => v.id)
+              .filter((id) => !current.includes(id)),
+          ],
+    );
+
   const title =
     target?.kind === "variable"
       ? `Flag ${target.variable.key} for rotation`
@@ -121,11 +154,47 @@ export function FlagRotationModal({
               </Text>
               <Text size="xs" c="dimmed">
                 {selected.length} selected
+                {hiddenSelected > 0 && ` (${hiddenSelected} hidden by search)`}
               </Text>
+            </Group>
+            <Group gap="xs" mb="xs" wrap="nowrap">
+              <TextInput
+                placeholder="Search variables"
+                value={filter}
+                onChange={(e) => setFilter(e.currentTarget.value)}
+                leftSection={
+                  <FontAwesomeIcon
+                    icon={faMagnifyingGlass}
+                    className="size-3"
+                  />
+                }
+                size="xs"
+                className="flex-1"
+                aria-label="Search variables"
+              />
+              <Button
+                size="xs"
+                variant="default"
+                onClick={toggleShown}
+                disabled={selectableShown.length === 0}
+              >
+                {allShownSelected
+                  ? query
+                    ? "Clear shown"
+                    : "Clear all"
+                  : query
+                    ? "Select all shown"
+                    : "Select all"}
+              </Button>
             </Group>
             <ScrollArea.Autosize mah={280}>
               <Stack gap={6}>
-                {target.variables.map((variable) => (
+                {shown.length === 0 && (
+                  <Text size="sm" c="dimmed">
+                    No variables match "{filter}".
+                  </Text>
+                )}
+                {shown.map((variable) => (
                   <Checkbox
                     key={variable.id}
                     checked={selected.includes(variable.id)}
@@ -182,6 +251,133 @@ export function FlagRotationModal({
           >
             Flag for rotation
           </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
+export type RotateTarget = {
+  id: number;
+  reason: string;
+  variableKey: string;
+  appName: string;
+  environmentLabel: string | null;
+};
+
+/**
+ * Saves a flagged variable's new value. Saving resolves the flag; the server
+ * refuses the value that was exposed.
+ */
+export function RotateModal({
+  target,
+  onClose,
+}: {
+  target: RotateTarget | null;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [generating, setGenerating] = useState(false);
+
+  useEffect(() => {
+    setValue("");
+    setError(null);
+  }, [target]);
+
+  const generate = async () => {
+    setGenerating(true);
+    try {
+      const response = await fetch(generateAppKey().url, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "X-XSRF-TOKEN": decodeURIComponent(
+            document.cookie
+              .split("; ")
+              .find((c) => c.startsWith("XSRF-TOKEN="))
+              ?.split("=")[1] ?? "",
+          ),
+        },
+      });
+      const data = (await response.json()) as { key: string };
+      setValue(data.key);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const submit = () => {
+    if (!target) return;
+    router.post(
+      rotate(target.id).url,
+      { value },
+      {
+        preserveScroll: true,
+        onStart: () => setSubmitting(true),
+        onFinish: () => setSubmitting(false),
+        onSuccess: onClose,
+        onError: (errors: Record<string, string>) =>
+          setError(errors.value ?? null),
+      },
+    );
+  };
+
+  return (
+    <Modal
+      opened={target !== null}
+      onClose={onClose}
+      title={`Rotate ${target?.variableKey ?? ""}`}
+      size="lg"
+    >
+      <Stack>
+        <Text size="sm" c="dimmed">
+          {target?.appName}
+          {target?.environmentLabel && ` · ${target.environmentLabel}`}
+        </Text>
+        <Alert color="orange" title="Why it needs rotating">
+          {target?.reason}
+        </Alert>
+        <Text size="sm">
+          Issue a new secret where it comes from (for example, roll the key in
+          the provider's dashboard), then paste it here. Saving clears the flag.
+        </Text>
+        <Textarea
+          label="New value"
+          value={value}
+          onChange={(e) => setValue(e.currentTarget.value)}
+          autosize
+          minRows={2}
+          maxRows={12}
+          error={error}
+          data-autofocus
+          styles={{
+            input: { fontFamily: "var(--mantine-font-family-monospace)" },
+          }}
+        />
+        <Group justify="space-between">
+          <div>
+            {target?.variableKey === "APP_KEY" && (
+              <Button
+                variant="default"
+                size="xs"
+                onClick={generate}
+                loading={generating}
+              >
+                Generate APP_KEY
+              </Button>
+            )}
+          </div>
+          <Group gap="xs">
+            <Button variant="default" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={submit} loading={submitting} disabled={!value}>
+              Save new value
+            </Button>
+          </Group>
         </Group>
       </Stack>
     </Modal>

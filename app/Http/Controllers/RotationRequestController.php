@@ -11,7 +11,11 @@ use App\Enums\RotationSource;
 use App\Models\RotationRequest;
 use App\Enums\RotationResolution;
 use Illuminate\Http\RedirectResponse;
+use App\Support\Webhooks\WebhookEvents;
+use App\Support\Rotation\SecretFingerprint;
 use App\Support\Rotation\SecretKeyDetector;
+use App\Support\Webhooks\WebhookDispatcher;
+use App\Actions\Variables\SaveVariableValue;
 use App\Actions\Rotation\ResolveRotationRequest;
 use App\Actions\Rotation\FlagVariablesForRotation;
 
@@ -29,6 +33,7 @@ class RotationRequestController extends Controller
             ->visibleTo($user)
             ->with([
                 'variable:id,key,app_id,environment_id',
+                'variable.app',
                 'app:id,name,slug',
                 'environment',
                 'requester:id,first_name,last_name',
@@ -38,6 +43,7 @@ class RotationRequestController extends Controller
             ->map(fn (RotationRequest $rotation) => [
                 ...$rotation->toArray(),
                 'can_dismiss' => $user->can('dismissRotation', $rotation->app),
+                'can_rotate' => $user->can('update', $rotation->variable),
             ]);
 
         return Inertia::render('rotations/index', [
@@ -104,6 +110,46 @@ class RotationRequestController extends Controller
         $count === 0
             ? toastInfo('Those variables are already flagged for rotation.')
             : toastSuccess($count === 1 ? '1 variable flagged for rotation.' : "{$count} variables flagged for rotation.");
+
+        return back();
+    }
+
+    /**
+     * Rotate a flagged variable by saving its new value. The new version
+     * resolves the flag; the flagged value itself is refused, since saving it
+     * again would leave the secret exposed and the flag open.
+     */
+    public function rotate(Request $request, RotationRequest $rotationRequest, SaveVariableValue $save, SecretFingerprint $fingerprints): RedirectResponse
+    {
+        $rotationRequest->loadMissing(['variable.app', 'variable.environment']);
+        $variable = $rotationRequest->variable;
+
+        $this->authorize('update', $variable);
+
+        $validated = $request->validate([
+            'value' => ['required', 'string'],
+        ]);
+
+        if (!$rotationRequest->isOpen()) {
+            return back()->withErrors(['value' => 'This flag was already resolved.']);
+        }
+
+        if ($rotationRequest->flagged_fingerprint !== null
+            && hash_equals($rotationRequest->flagged_fingerprint, $fingerprints->forValue($validated['value']))) {
+            return back()->withErrors(['value' => 'That is the value that was exposed. Enter the new one.']);
+        }
+
+        $save->handle($variable, $validated['value'], $request->user());
+
+        app(WebhookDispatcher::class)->dispatch(
+            WebhookEvents::VARIABLE_UPDATED,
+            $variable->app,
+            $variable->environment,
+            $request->user(),
+            ['variable' => $variable],
+        );
+
+        toastSuccess("\"{$variable->key}\" rotated.");
 
         return back();
     }

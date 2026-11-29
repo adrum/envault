@@ -71,6 +71,7 @@ Route::middleware(RedirectIfNotSetup::class)->group(function () {
         Route::get('rotations', [RotationRequestController::class, 'index'])->name('rotations.index');
         Route::post('variables/{variable}/rotation', [RotationRequestController::class, 'storeForVariable'])->name('rotations.store-variable');
         Route::post('apps/{app}/rotation', [RotationRequestController::class, 'storeForApp'])->name('rotations.store-app');
+        Route::post('rotation-requests/{rotationRequest}/rotate', [RotationRequestController::class, 'rotate'])->name('rotations.rotate');
         Route::post('rotation-requests/{rotationRequest}/dismiss', [RotationRequestController::class, 'dismiss'])->name('rotations.dismiss');
 
         // Users (admin)

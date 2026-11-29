@@ -10,6 +10,7 @@ use App\Jobs\DispatchWebhookJob;
 use App\Enums\RotationResolution;
 use Illuminate\Support\Facades\Queue;
 use App\Support\Webhooks\WebhookEvents;
+use App\Support\Rotation\SecretFingerprint;
 
 beforeEach(function () {
     Queue::fake();
@@ -190,4 +191,50 @@ test('rotation webhook payloads never include secret values', function () {
             && str_contains($json, 'STRIPE_SECRET')
             && !str_contains($json, 'sk_live_leaked');
     });
+});
+
+test('rotating saves the new value and resolves the flag', function () {
+    $variable = makeVariable($this->vault, $this->environmentId, 'STRIPE_SECRET', 'sk_live_leaked');
+    $request = RotationRequest::factory()->create([
+        'variable_id' => $variable->id,
+        'flagged_fingerprint' => app(SecretFingerprint::class)->forValue('sk_live_leaked'),
+    ]);
+
+    $this->actingAs($this->owner)
+        ->post(route('rotations.rotate', $request), ['value' => 'sk_live_fresh'])
+        ->assertSessionHasNoErrors();
+
+    expect($variable->versions()->latest('id')->first()->value)->toBe('sk_live_fresh')
+        ->and($request->fresh()->resolution)->toBe(RotationResolution::ROTATED)
+        ->and(LogEntry::where('action', 'updated_value')->count())->toBe(1);
+});
+
+test('rotating refuses the value that was exposed', function () {
+    $variable = makeVariable($this->vault, $this->environmentId, 'STRIPE_SECRET', 'sk_live_leaked');
+    $request = RotationRequest::factory()->create([
+        'variable_id' => $variable->id,
+        'flagged_fingerprint' => app(SecretFingerprint::class)->forValue('sk_live_leaked'),
+    ]);
+
+    $this->actingAs($this->owner)
+        ->post(route('rotations.rotate', $request), ['value' => 'sk_live_leaked'])
+        ->assertSessionHasErrors('value');
+
+    expect($variable->versions()->count())->toBe(1)
+        ->and($request->fresh()->isOpen())->toBeTrue();
+});
+
+test('a read-only collaborator can see a flag but cannot rotate it', function () {
+    $variable = makeVariable($this->vault, $this->environmentId, 'STRIPE_SECRET', 'sk_live_leaked');
+    $request = RotationRequest::factory()->create(['variable_id' => $variable->id]);
+
+    $this->actingAs($this->collaborator)
+        ->get(route('rotations.index'))
+        ->assertInertia(fn ($page) => $page->component('rotations/index', false)->where('requests.0.can_rotate', false));
+
+    $this->actingAs($this->collaborator)
+        ->post(route('rotations.rotate', $request), ['value' => 'sk_live_fresh'])
+        ->assertForbidden();
+
+    expect($variable->versions()->count())->toBe(1);
 });

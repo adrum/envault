@@ -9,6 +9,7 @@ use App\Support\EnvFile;
 use Illuminate\Http\Request;
 use App\Support\Webhooks\WebhookEvents;
 use App\Support\Webhooks\WebhookDispatcher;
+use App\Actions\Variables\SaveVariableValue;
 
 class VariableController extends Controller
 {
@@ -291,19 +292,7 @@ class VariableController extends Controller
         }
 
         if (isset($validated['value'])) {
-            $variable->versions()->create(['value' => $validated['value'], 'user_id' => $request->user()->id]);
-
-            LogEntry::create([
-                'action' => 'updated_value',
-                'description' => "Updated value of \"{$variable->key}\" in \"{$app->name}\"",
-                'loggable_type' => 'variable',
-                'loggable_id' => $variable->id,
-                'user_id' => $request->user()->id,
-            ]);
-
-            if ($app->notificationsEnabled()) {
-                $app->notify(new \App\Notifications\VariableUpdatedNotification($variable, $request->user(), 'value'));
-            }
+            app(SaveVariableValue::class)->handle($variable, $validated['value'], $request->user());
         }
 
         app(WebhookDispatcher::class)->dispatch(

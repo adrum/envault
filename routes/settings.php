@@ -33,6 +33,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('settings/tokens/{token}', [App\Http\Controllers\Settings\ApiTokenController::class, 'update'])->name('tokens.update');
     Route::delete('settings/tokens/{token}', [App\Http\Controllers\Settings\ApiTokenController::class, 'destroy'])->name('tokens.destroy');
 
+    Route::get('settings/claude', [App\Http\Controllers\Settings\ClaudeConnectionController::class, 'index'])->name('claude-connections.index');
+    Route::delete('settings/claude/{clientId}', [App\Http\Controllers\Settings\ClaudeConnectionController::class, 'destroy'])->name('claude-connections.destroy');
+
     Route::get('settings/environments', [App\Http\Controllers\Settings\EnvironmentTypeController::class, 'index'])->name('environment-types.index');
     Route::post('settings/environments', [App\Http\Controllers\Settings\EnvironmentTypeController::class, 'store'])->name('environment-types.store');
     Route::patch('settings/environments/{environmentType}', [App\Http\Controllers\Settings\EnvironmentTypeController::class, 'update'])->name('environment-types.update');

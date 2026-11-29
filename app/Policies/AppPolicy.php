@@ -46,4 +46,21 @@ class AppPolicy
     {
         return $user->isAdminOrOwner() || $user->isAppAdmin($app);
     }
+
+    /**
+     * Anyone who can see an app may flag its variables for rotation.
+     */
+    public function flagRotation(User $user, App $app): bool
+    {
+        return $this->view($user, $app);
+    }
+
+    /**
+     * Dismissing a flag needs the same rights as editing variables, so a
+     * real leak cannot be waved away by a read-only collaborator.
+     */
+    public function dismissRotation(User $user, App $app): bool
+    {
+        return $this->createVariable($user, $app);
+    }
 }

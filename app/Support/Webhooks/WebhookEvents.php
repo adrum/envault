@@ -14,6 +14,10 @@ class WebhookEvents
 
     public const VARIABLES_IMPORTED = 'variables.imported';
 
+    public const ROTATION_REQUESTED = 'rotation.requested';
+
+    public const ROTATION_RESOLVED = 'rotation.resolved';
+
     public const ENVIRONMENT_CREATED = 'environment.created';
 
     public const ENVIRONMENT_DELETED = 'environment.deleted';
@@ -35,6 +39,8 @@ class WebhookEvents
             self::VARIABLE_DELETED,
             self::VARIABLE_ROLLED_BACK,
             self::VARIABLES_IMPORTED,
+            self::ROTATION_REQUESTED,
+            self::ROTATION_RESOLVED,
             self::ENVIRONMENT_CREATED,
             self::ENVIRONMENT_DELETED,
             self::APP_CREATED,

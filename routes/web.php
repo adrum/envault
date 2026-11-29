@@ -9,6 +9,7 @@ use App\Http\Controllers\SetupController;
 use App\Http\Middleware\RedirectIfNotSetup;
 use App\Http\Controllers\VariableController;
 use App\Http\Controllers\UserManagementController;
+use App\Http\Controllers\RotationRequestController;
 
 // Setup (first-run)
 Route::middleware(RedirectIfSetup::class)->group(function () {
@@ -64,6 +65,12 @@ Route::middleware(RedirectIfNotSetup::class)->group(function () {
         Route::patch('variables/{variable}', [VariableController::class, 'update'])->name('variables.update');
         Route::delete('variables/{variable}', [VariableController::class, 'destroy'])->name('variables.destroy');
         Route::post('variables/{variable}/rollback', [VariableController::class, 'rollback'])->name('variables.rollback');
+
+        // Rotation requests
+        Route::get('rotations', [RotationRequestController::class, 'index'])->name('rotations.index');
+        Route::post('variables/{variable}/rotation', [RotationRequestController::class, 'storeForVariable'])->name('rotations.store-variable');
+        Route::post('apps/{app}/rotation', [RotationRequestController::class, 'storeForApp'])->name('rotations.store-app');
+        Route::post('rotation-requests/{rotationRequest}/dismiss', [RotationRequestController::class, 'dismiss'])->name('rotations.dismiss');
 
         // Users (admin)
         Route::get('users', [UserManagementController::class, 'index'])->name('users.index');

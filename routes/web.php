@@ -10,6 +10,7 @@ use App\Http\Middleware\RedirectIfNotSetup;
 use App\Http\Controllers\VariableController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\RotationRequestController;
+use App\Http\Controllers\Oauth\ApproveMcpAuthorizationController;
 
 // Setup (first-run)
 Route::middleware(RedirectIfSetup::class)->group(function () {
@@ -93,6 +94,12 @@ Route::middleware(RedirectIfNotSetup::class)->group(function () {
         Route::post('session/extend', fn () => ['status' => 'ok'])->name('session.extend');
     });
 });
+
+// MCP OAuth consent: lets the consent screen approve a read-only grant. Registered
+// here because app routes load after Passport's, so this replaces its POST route.
+Route::middleware(['web', 'auth'])
+    ->post('oauth/authorize', [ApproveMcpAuthorizationController::class, 'approve'])
+    ->name('passport.authorizations.approve');
 
 require __DIR__ . '/settings.php';
 require __DIR__ . '/sso.php';

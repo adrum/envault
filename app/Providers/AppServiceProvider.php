@@ -7,6 +7,9 @@ use App\Models\User;
 use App\Models\Variable;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use App\Support\McpTokenScope;
+use Laravel\Passport\Passport;
+use Laravel\Mcp\Server\Registrar;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Date;
@@ -26,6 +29,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // MCP clients only use the authorization code flow; the device flow has no
+        // views here and would otherwise publish /oauth/device routes that error.
+        Passport::$deviceCodeGrantEnabled = false;
+
         if ($this->app->environment('local') && class_exists(\Laravel\Telescope\TelescopeServiceProvider::class)) {
             $this->app->register(\Laravel\Telescope\TelescopeServiceProvider::class);
             $this->app->register(TelescopeServiceProvider::class);
@@ -42,6 +49,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configureMorphMap();
         $this->configureGates();
         $this->configureRateLimiting();
+        $this->configureMcpOAuth();
 
         Date::setToStringFormat(DATE_ATOM);
 
@@ -99,6 +107,43 @@ class AppServiceProvider extends ServiceProvider
     protected function configureRateLimiting(): void
     {
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)->by($request->user()?->id ?: $request->ip()));
+    }
+
+    /**
+     * Configure the Passport OAuth server that MCP clients (Claude Code,
+     * Claude Desktop, claude.ai) authenticate against.
+     *
+     * A grant reaches every app its user can see; the consent screen says so.
+     */
+    protected function configureMcpOAuth(): void
+    {
+        Passport::tokensExpireIn(CarbonImmutable::now()->addDays(30));
+        Passport::refreshTokensExpireIn(CarbonImmutable::now()->addDays(60));
+
+        // laravel/mcp only knows `mcp:use`; it stays as an alias for read + write
+        // (see App\Support\McpTokenScope).
+        Passport::tokensCan([
+            Registrar::OAUTH_SCOPE => 'Look up apps and flag secrets for rotation',
+            McpTokenScope::READ => 'Look up apps, variable keys and rotation flags',
+            McpTokenScope::WRITE => 'Flag secrets for rotation',
+        ]);
+
+        // Passport ships no consent screen; without one /oauth/authorize fails at
+        // the exact step where the person approves.
+        Passport::authorizationView(function (array $parameters) {
+            $requestedScopeIds = collect($parameters['scopes'])->map(fn ($scope): string => $scope->id);
+
+            return inertia('auth/oauth-authorize', [
+                'client' => ['name' => $parameters['client']->name],
+                'scopes' => collect($parameters['scopes'])
+                    ->map(fn ($scope): array => ['id' => $scope->id, 'description' => $scope->description])
+                    ->values()
+                    ->all(),
+                'canReduceToReadOnly' => $requestedScopeIds->intersect([Registrar::OAUTH_SCOPE, McpTokenScope::WRITE])->isNotEmpty(),
+                'authToken' => $parameters['authToken'],
+                'csrfToken' => csrf_token(),
+            ])->toResponse(request());
+        });
     }
 
     /**

@@ -79,6 +79,18 @@ class User extends Authenticatable implements PasskeyUser
         return Attribute::get(fn (): bool => !is_null($this->password));
     }
 
+    /**
+     * The token that authenticated this request: a Sanctum token for the CLI
+     * and Vault API, or a Passport OAuth token on the MCP endpoint, whose guard
+     * also calls withAccessToken().
+     *
+     * @return \Laravel\Sanctum\PersonalAccessToken|\Laravel\Passport\AccessToken|null
+     */
+    public function currentAccessToken()
+    {
+        return $this->accessToken;
+    }
+
     public function isAdminOrOwner(): bool
     {
         return in_array($this->role, [UserRole::ADMIN, UserRole::OWNER]);

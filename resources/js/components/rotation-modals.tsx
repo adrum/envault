@@ -1,4 +1,4 @@
-import { generate as generateAppKey } from "@/wayfinder/actions/App/Http/Controllers/AppKeyController";
+import { ValueGenerator } from "@/components/value-generator";
 import {
   dismiss,
   rotate,
@@ -279,35 +279,11 @@ export function RotateModal({
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [generating, setGenerating] = useState(false);
 
   useEffect(() => {
     setValue("");
     setError(null);
   }, [target]);
-
-  const generate = async () => {
-    setGenerating(true);
-    try {
-      const response = await fetch(generateAppKey().url, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          Accept: "application/json",
-          "X-XSRF-TOKEN": decodeURIComponent(
-            document.cookie
-              .split("; ")
-              .find((c) => c.startsWith("XSRF-TOKEN="))
-              ?.split("=")[1] ?? "",
-          ),
-        },
-      });
-      const data = (await response.json()) as { key: string };
-      setValue(data.key);
-    } finally {
-      setGenerating(false);
-    }
-  };
 
   const submit = () => {
     if (!target) return;
@@ -357,17 +333,16 @@ export function RotateModal({
             input: { fontFamily: "var(--mantine-font-family-monospace)" },
           }}
         />
-        <Group justify="space-between">
-          <div>
-            {target?.variableKey === "APP_KEY" && (
-              <Button
-                variant="default"
-                size="xs"
-                onClick={generate}
-                loading={generating}
-              >
-                Generate APP_KEY
-              </Button>
+        <Group justify="space-between" align="flex-start" wrap="nowrap">
+          <div className="min-w-0 flex-1">
+            {target && (
+              <ValueGenerator
+                variableKey={target.variableKey}
+                onGenerate={(generated) => {
+                  setValue(generated);
+                  setError(null);
+                }}
+              />
             )}
           </div>
           <Group gap="xs">

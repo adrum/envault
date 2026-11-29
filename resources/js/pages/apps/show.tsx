@@ -6,6 +6,7 @@ import {
   type RotationCandidate,
   type RotationRequestSummary,
 } from "@/components/rotation-modals";
+import { ValueGenerator } from "@/components/value-generator";
 import { WarningsModal, type Warning } from "@/components/warnings-modal";
 import {
   duplicateActiveKeys,
@@ -150,6 +151,29 @@ type AppData = {
 };
 
 type ModalMode = "view" | "edit" | null;
+
+function CopyIconButton({ value, label }: { value: string; label: string }) {
+  return (
+    <CopyButton value={value}>
+      {({ copied, copy }) => (
+        <Tooltip label={copied ? "Copied" : label} withArrow>
+          <ActionIcon
+            variant="default"
+            size="lg"
+            onClick={copy}
+            color={copied ? "teal" : undefined}
+            aria-label={label}
+          >
+            <FontAwesomeIcon
+              icon={copied ? faCheck : faClipboard}
+              className="size-4"
+            />
+          </ActionIcon>
+        </Tooltip>
+      )}
+    </CopyButton>
+  );
+}
 
 export default function AppShow({
   app,
@@ -1070,6 +1094,10 @@ export default function AppShow({
                       className="flex-1"
                       variant="filled"
                     />
+                    <CopyIconButton
+                      value={selectedVariable.key}
+                      label="Copy key"
+                    />
                   </div>
                 </>
               )}
@@ -1090,6 +1118,10 @@ export default function AppShow({
                       fontFamily: "var(--mantine-font-family-monospace)",
                     },
                   }}
+                />
+                <CopyIconButton
+                  value={selectedVariable.latest_version?.value ?? ""}
+                  label="Copy value"
                 />
               </div>
             </div>
@@ -1159,31 +1191,42 @@ export default function AppShow({
                 <label className="mt-2 w-16 shrink-0 text-sm font-bold text-gray-700 dark:text-gray-300">
                   Value
                 </label>
-                <div className="flex flex-1 items-start gap-2">
-                  <Textarea
-                    value={editValue}
-                    onChange={(e) => setEditValue(e.currentTarget.value)}
-                    className="flex-1"
-                    autosize
-                    minRows={1}
-                    maxRows={20}
-                    styles={{
-                      input: {
-                        fontFamily: "var(--mantine-font-family-monospace)",
-                      },
-                    }}
-                  />
-                  {selectedVariable.versions.length > 1 && (
-                    <ActionIcon
-                      variant="default"
-                      size="lg"
-                      onClick={() => {
-                        setRollbackVariable(selectedVariable);
+                <div className="flex flex-1 flex-col gap-2">
+                  <div className="flex items-start gap-2">
+                    <Textarea
+                      value={editValue}
+                      onChange={(e) => setEditValue(e.currentTarget.value)}
+                      className="flex-1"
+                      autosize
+                      minRows={1}
+                      maxRows={20}
+                      styles={{
+                        input: {
+                          fontFamily: "var(--mantine-font-family-monospace)",
+                        },
                       }}
-                      aria-label="Version history"
-                    >
-                      <FontAwesomeIcon icon={faRotateLeft} className="size-4" />
-                    </ActionIcon>
+                    />
+                    {selectedVariable.versions.length > 1 && (
+                      <ActionIcon
+                        variant="default"
+                        size="lg"
+                        onClick={() => {
+                          setRollbackVariable(selectedVariable);
+                        }}
+                        aria-label="Version history"
+                      >
+                        <FontAwesomeIcon
+                          icon={faRotateLeft}
+                          className="size-4"
+                        />
+                      </ActionIcon>
+                    )}
+                  </div>
+                  {(editKey || selectedVariable.key) !== "" && (
+                    <ValueGenerator
+                      variableKey={editKey || selectedVariable.key}
+                      onGenerate={setEditValue}
+                    />
                   )}
                 </div>
               </div>

@@ -24,10 +24,13 @@ type Connection = {
   last_refreshed_at: string | null;
 };
 
-function CopyField({ value }: { value: string }) {
+function CopyField({ value, wrap = false }: { value: string; wrap?: boolean }) {
   return (
     <Group gap="xs" wrap="nowrap">
-      <Code block className="flex-1 overflow-x-auto text-xs">
+      <Code
+        block
+        className={`flex-1 text-xs ${wrap ? "whitespace-pre-wrap" : "overflow-x-auto"}`}
+      >
         {value}
       </Code>
       <CopyButton value={value}>
@@ -138,7 +141,10 @@ export default function ClaudeSettings({
             Add this line to your CLAUDE.md so Claude flags exposed secrets here
             on its own:
           </Text>
-          <CopyField value="When you find an exposed secret, follow the envault MCP's found-a-secret-prompt: hash it locally, never paste the value." />
+          <CopyField
+            wrap
+            value="When you find an exposed secret, follow the envault MCP's found-a-secret-prompt: hash it locally, never paste the value."
+          />
         </section>
 
         <section className="space-y-3">

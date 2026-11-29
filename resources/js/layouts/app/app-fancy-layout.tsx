@@ -4,6 +4,7 @@ import type { BreadcrumbItem } from "@/types/navigation";
 import {
   faBoxesStacked,
   faClipboardList,
+  faRotate,
   faUserCircle,
   faUsers,
 } from "@fortawesome/free-solid-svg-icons";
@@ -70,6 +71,7 @@ export default function AppFancyLayout({
 
   const navItems: NavItem[] = [
     { label: "Apps", href: "/apps", icon: faBoxesStacked },
+    { label: "Rotations", href: "/rotations", icon: faRotate },
     ...(can.administrate
       ? [
           { label: "Audit Log", href: "/log", icon: faClipboardList },

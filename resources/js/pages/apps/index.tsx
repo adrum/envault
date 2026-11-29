@@ -256,7 +256,7 @@ export default function AppsIndex({
                         {app.open_rotation_requests_count > 0 && (
                           <Badge
                             size="xs"
-                            variant="light"
+                            variant="filled"
                             color="orange"
                             ml="xs"
                           >

@@ -764,7 +764,7 @@ export default function AppShow({
 
       {/* Environment Tabs & Variables */}
       <div className="mb-6 overflow-hidden rounded-md bg-background shadow">
-        <div className="flex items-center justify-between px-4 py-5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-6">
           <div className="flex items-center gap-3">
             <h3 className="text-lg leading-6 font-bold text-gray-900 dark:text-gray-100">
               Variables
@@ -808,7 +808,7 @@ export default function AppShow({
           <Group gap="xs">
             {openFlagCount > 0 && (
               <Badge
-                variant="light"
+                variant="filled"
                 color="orange"
                 leftSection={<FontAwesomeIcon icon={faRotate} />}
               >
@@ -923,7 +923,7 @@ export default function AppShow({
                             multiline
                             maw={320}
                           >
-                            <Badge size="xs" variant="light" color="orange">
+                            <Badge size="xs" variant="filled" color="orange">
                               Rotate
                             </Badge>
                           </Tooltip>

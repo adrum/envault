@@ -132,6 +132,17 @@ export default function ClaudeSettings({
 
         <section className="space-y-3">
           <Text fw={600} size="sm">
+            Teach Claude to use it
+          </Text>
+          <Text size="sm" c="dimmed">
+            Add this line to your CLAUDE.md so Claude flags exposed secrets here
+            on its own:
+          </Text>
+          <CopyField value="When you find an exposed secret, follow the envault MCP's found-a-secret-prompt: hash it locally, never paste the value." />
+        </section>
+
+        <section className="space-y-3">
+          <Text fw={600} size="sm">
             Connections
           </Text>
           {connections.length > 0 ? (

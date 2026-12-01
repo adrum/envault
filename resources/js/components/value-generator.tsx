@@ -8,7 +8,15 @@ import {
 } from "@/lib/secret-generators";
 import { faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { Button, Group, Slider, Stack, Switch, Text } from "@mantine/core";
+import {
+  Button,
+  Code,
+  Group,
+  Slider,
+  Stack,
+  Switch,
+  Text,
+} from "@mantine/core";
 import { useState } from "react";
 
 /**
@@ -80,7 +88,7 @@ export function ValueGenerator({
           Generate secret
         </Button>
         <Text size="xs" c="dimmed">
-          256-bit random hex
+          256-bit random hex, like <Code>openssl rand -hex 32</Code>
         </Text>
       </Group>
     );

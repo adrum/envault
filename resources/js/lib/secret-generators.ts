@@ -4,7 +4,9 @@ import { generate as generateAppKey } from "@/wayfinder/actions/App/Http/Control
  * How Envault can produce a new value for a variable:
  * - app-key:  Laravel's APP_KEY format, generated server-side for the configured cipher
  * - password: a human-style password with adjustable length, numbers and symbols
- * - random:   a 256-bit random hex secret the app itself checks (JWT_SECRET, salts)
+ * - random:   a 256-bit random hex secret the app itself checks (JWT secrets and
+ *             HMAC signing keys such as MERCURE_JWT_SECRET, salts), the same as
+ *             `openssl rand -hex 32`
  * - external: issued by another service (API keys, OAuth client secrets, DSNs), so it
  *             can't be generated here; `issuer` names the provider when known
  */
@@ -96,9 +98,13 @@ export function secretKindFor(key: string): SecretKind | null {
   const provider = words.map((word) => PROVIDERS[word]).find(Boolean);
   const looksSecret =
     words.some((w) =>
-      [...PASSWORD_WORDS, ...RANDOM_WORDS, "KEY", ...EXTERNAL_WORDS].includes(
-        w,
-      ),
+      [
+        ...PASSWORD_WORDS,
+        ...RANDOM_WORDS,
+        "KEY",
+        "PASSPHRASE",
+        ...EXTERNAL_WORDS,
+      ].includes(w),
     ) || words.join("").includes("CONNECTIONSTRING");
 
   if (!looksSecret) {
@@ -107,6 +113,25 @@ export function secretKindFor(key: string): SecretKind | null {
 
   if (provider) {
     return { kind: "external", issuer: provider };
+  }
+
+  // JWT signing secrets (MERCURE_JWT_SECRET, MERCURE_PUBLISHER_JWT_KEY,
+  // Jwt__SigningKey) are shared HMAC secrets the app generates itself. Public
+  // and private keys are PEM key pairs and a passphrase protects one, so those
+  // can't be random hex.
+  if (
+    (words.includes("JWT") || hasPhrase(words, ["SIGNING", "KEY"])) &&
+    words.some((w) => ["SECRET", "KEY"].includes(w)) &&
+    !words.some((w) => ["PUBLIC", "PRIVATE", "PASSPHRASE"].includes(w))
+  ) {
+    return { kind: "random" };
+  }
+
+  if (
+    words.some((w) => ["PUBLIC", "PRIVATE", "PASSPHRASE"].includes(w)) &&
+    words.includes("JWT")
+  ) {
+    return { kind: "external", issuer: null };
   }
 
   if (

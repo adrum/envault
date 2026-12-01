@@ -391,3 +391,27 @@ it('returns 404 when environment does not belong to app', function () {
     ])
         ->assertNotFound();
 });
+
+it('accepts mercure as a valid BROADCAST_CONNECTION', function () {
+    $this->postJson(preflightUrl($this->testApp->id, $this->production->id), [
+        'values' => baseline([
+            'BROADCAST_CONNECTION' => 'mercure',
+            'MERCURE_URL' => 'https://hub.example.com/.well-known/mercure',
+            'MERCURE_JWT_SECRET' => 'a3f1c9',
+        ]),
+    ])
+        ->assertOk()
+        ->assertJsonPath('warnings', []);
+});
+
+it('warns when BROADCAST_CONNECTION=mercure is missing its hub url or secret', function () {
+    $response = $this->postJson(preflightUrl($this->testApp->id, $this->production->id), [
+        'values' => baseline(['BROADCAST_CONNECTION' => 'mercure']),
+    ])->assertOk();
+
+    $warning = collect($response->json('warnings'))
+        ->firstWhere(fn ($w) => in_array('BROADCAST_CONNECTION', $w['keys']));
+
+    expect($warning['keys'])->toContain('MERCURE_URL', 'MERCURE_JWT_SECRET')
+        ->and($warning['message'])->not->toContain('unrecognized');
+});

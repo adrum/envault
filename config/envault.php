@@ -100,7 +100,7 @@ return [
             'framework' => 'laravel',
             'type' => 'unknown_value',
             'key' => 'BROADCAST_CONNECTION',
-            'allowed' => ['reverb', 'pusher', 'ably', 'log', 'null'],
+            'allowed' => ['reverb', 'pusher', 'ably', 'mercure', 'log', 'null'],
             'message' => 'BROADCAST_CONNECTION has an unrecognized value.',
         ],
         [
@@ -150,6 +150,14 @@ return [
             'value' => 'reverb',
             'requires' => ['REVERB_APP_ID', 'REVERB_APP_KEY', 'REVERB_APP_SECRET'],
             'message' => 'reverb broadcast connection requires REVERB_APP_ID, REVERB_APP_KEY, and REVERB_APP_SECRET.',
+        ],
+        [
+            'framework' => 'laravel',
+            'type' => 'requires_companions',
+            'key' => 'BROADCAST_CONNECTION',
+            'value' => 'mercure',
+            'requires' => ['MERCURE_URL', 'MERCURE_JWT_SECRET'],
+            'message' => 'mercure broadcast connection requires MERCURE_URL and MERCURE_JWT_SECRET.',
         ],
         [
             'framework' => 'laravel',

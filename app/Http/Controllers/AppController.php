@@ -63,9 +63,11 @@ class AppController extends Controller
         ]);
 
         $secretDetector = app(\App\Support\Rotation\SecretKeyDetector::class);
+        $generators = app(\App\Support\Generators\SecretGenerators::class);
         foreach ($app->environments as $environment) {
             foreach ($environment->variables as $variable) {
                 $variable->setAttribute('looks_secret', $variable->key !== '' && $secretDetector->isSecret($variable->key));
+                $variable->setAttribute('generator', $variable->key === '' ? null : $generators->for($variable->key)?->toArray());
             }
         }
 

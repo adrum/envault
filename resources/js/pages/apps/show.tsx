@@ -6,7 +6,10 @@ import {
   type RotationCandidate,
   type RotationRequestSummary,
 } from "@/components/rotation-modals";
-import { ValueGenerator } from "@/components/value-generator";
+import {
+  ValueGenerator,
+  type GeneratorDescriptor,
+} from "@/components/value-generator";
 import { WarningsModal, type Warning } from "@/components/warnings-modal";
 import {
   duplicateActiveKeys,
@@ -124,6 +127,7 @@ type Variable = {
   latest_version: VariableVersion | null;
   versions: VariableVersion[];
   looks_secret: boolean;
+  generator: GeneratorDescriptor | null;
   open_rotation_request: RotationRequestSummary | null;
 };
 
@@ -1239,12 +1243,16 @@ export default function AppShow({
                       </ActionIcon>
                     )}
                   </div>
-                  {(editKey || selectedVariable.key) !== "" && (
-                    <ValueGenerator
-                      variableKey={editKey || selectedVariable.key}
-                      onGenerate={setEditValue}
-                    />
-                  )}
+                  {/* The generator matches the saved key, so it hides while the key is being renamed. */}
+                  {selectedVariable.key !== "" &&
+                    editKey === selectedVariable.key && (
+                      <ValueGenerator
+                        generator={selectedVariable.generator}
+                        variableId={selectedVariable.id}
+                        onGenerate={setEditValue}
+                        onSaved={closeVariableModal}
+                      />
+                    )}
                 </div>
               </div>
               {selectedVariable.key !== "" && (

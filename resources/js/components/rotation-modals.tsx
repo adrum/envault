@@ -1,4 +1,7 @@
-import { ValueGenerator } from "@/components/value-generator";
+import {
+  ValueGenerator,
+  type GeneratorDescriptor,
+} from "@/components/value-generator";
 import {
   dismiss,
   rotate,
@@ -260,9 +263,11 @@ export function FlagRotationModal({
 export type RotateTarget = {
   id: number;
   reason: string;
+  variableId: number;
   variableKey: string;
   appName: string;
   environmentLabel: string | null;
+  generator: GeneratorDescriptor | null;
 };
 
 /**
@@ -337,11 +342,13 @@ export function RotateModal({
           <div className="min-w-0 flex-1">
             {target && (
               <ValueGenerator
-                variableKey={target.variableKey}
+                generator={target.generator}
+                variableId={target.variableId}
                 onGenerate={(generated) => {
                   setValue(generated);
                   setError(null);
                 }}
+                onSaved={onClose}
               />
             )}
           </div>

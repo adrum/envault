@@ -1,14 +1,17 @@
 import {
   DEFAULT_PASSWORD_OPTIONS,
-  laravelAppKey,
-  randomHex,
   randomPassword,
-  secretKindFor,
   type PasswordOptions,
 } from "@/lib/secret-generators";
+import {
+  generate as generateValue,
+  store as generateAndSave,
+} from "@/wayfinder/actions/App/Http/Controllers/VariableGeneratorController";
 import { faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { router } from "@inertiajs/react";
 import {
+  Alert,
   Button,
   Code,
   Group,
@@ -19,35 +22,59 @@ import {
 } from "@mantine/core";
 import { useState } from "react";
 
+/** How Envault can produce a new value for a variable, as the server classifies it. */
+export type GeneratorDescriptor = {
+  id: string;
+  label: string;
+  type: "value" | "password" | "pair" | "external";
+  keys: string[];
+  issuer: string | null;
+  note: string | null;
+  saves_directly: boolean;
+};
+
+function xsrfToken(): string {
+  return decodeURIComponent(
+    document.cookie
+      .split("; ")
+      .find((c) => c.startsWith("XSRF-TOKEN="))
+      ?.split("=")[1] ?? "",
+  );
+}
+
 /**
- * Offers a way to produce a new value suited to the variable's key: Laravel's
- * APP_KEY format, a configurable password, or a random secret. For values a
- * provider issues (API keys, client secrets, DSNs) it says where the new one
- * has to come from instead.
+ * Offers the right way to produce a new value for a variable: a password
+ * with options, a server-generated value in the key's format, a key pair
+ * (or APP_KEY) generated and saved on the server, or, for credentials another
+ * service issues, a note saying where the new one has to come from.
  */
 export function ValueGenerator({
-  variableKey,
+  generator,
+  variableId,
   onGenerate,
+  onSaved,
 }: {
-  variableKey: string;
+  generator: GeneratorDescriptor | null;
+  variableId: number;
   onGenerate: (value: string) => void;
+  onSaved?: () => void;
 }) {
-  const kind = secretKindFor(variableKey);
   const [loading, setLoading] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [options, setOptions] = useState<PasswordOptions>(
     DEFAULT_PASSWORD_OPTIONS,
   );
   const [showOptions, setShowOptions] = useState(false);
 
-  if (kind === null) {
+  if (generator === null) {
     return null;
   }
 
-  if (kind.kind === "external") {
+  if (generator.type === "external") {
     return (
       <Text size="xs" c="dimmed">
-        {kind.issuer
-          ? `Issued by ${kind.issuer}. Create a new one there, then paste it here.`
+        {generator.issuer
+          ? `Issued by ${generator.issuer}. Create a new one there, then paste it here.`
           : "Issued by the service it connects to, so it can't be generated here. Create a new one there, then paste it here."}
       </Text>
     );
@@ -55,42 +82,107 @@ export function ValueGenerator({
 
   const icon = <FontAwesomeIcon icon={faWandMagicSparkles} />;
 
-  if (kind.kind === "app-key") {
-    return (
+  if (generator.saves_directly) {
+    const otherKeys = generator.keys.length > 1;
+
+    return confirming ? (
+      <Alert color="orange" p="sm" className="w-full">
+        <Stack gap="xs">
+          <Text size="sm">
+            Envault will generate and save{" "}
+            {generator.keys.map((key, index) => (
+              <span key={key}>
+                {index > 0 &&
+                  (index === generator.keys.length - 1 ? " and " : ", ")}
+                <Code>{key}</Code>
+              </span>
+            ))}{" "}
+            now, as new versions you can roll back.
+          </Text>
+          {generator.note && (
+            <Text size="xs" c="dimmed">
+              {generator.note}
+            </Text>
+          )}
+          <Group gap="xs">
+            <Button
+              size="xs"
+              color="orange"
+              loading={loading}
+              onClick={() =>
+                router.post(
+                  generateAndSave(variableId).url,
+                  {},
+                  {
+                    preserveScroll: true,
+                    onStart: () => setLoading(true),
+                    onFinish: () => setLoading(false),
+                    onSuccess: () => {
+                      setConfirming(false);
+                      onSaved?.();
+                    },
+                  },
+                )
+              }
+            >
+              {otherKeys ? "Generate and save both" : "Generate and save"}
+            </Button>
+            <Button
+              size="xs"
+              variant="default"
+              onClick={() => setConfirming(false)}
+            >
+              Cancel
+            </Button>
+          </Group>
+        </Stack>
+      </Alert>
+    ) : (
       <Button
         size="xs"
         variant="default"
         leftSection={icon}
-        loading={loading}
-        onClick={async () => {
-          setLoading(true);
-          try {
-            onGenerate(await laravelAppKey());
-          } finally {
-            setLoading(false);
-          }
-        }}
+        onClick={() => setConfirming(true)}
       >
-        Generate APP_KEY
+        {generator.label}
       </Button>
     );
   }
 
-  if (kind.kind === "random") {
+  if (generator.type === "value") {
     return (
-      <Group gap="xs">
+      <Stack gap={4} align="flex-start">
         <Button
           size="xs"
           variant="default"
           leftSection={icon}
-          onClick={() => onGenerate(randomHex())}
+          loading={loading}
+          onClick={async () => {
+            setLoading(true);
+            try {
+              const response = await fetch(generateValue(variableId).url, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                  Accept: "application/json",
+                  "X-XSRF-TOKEN": xsrfToken(),
+                },
+              });
+              const data = (await response.json()) as { value: string };
+              onGenerate(data.value);
+            } finally {
+              setLoading(false);
+            }
+          }}
         >
-          Generate secret
+          {generator.label}
         </Button>
-        <Text size="xs" c="dimmed">
-          256-bit random hex, like <Code>openssl rand -hex 32</Code>
-        </Text>
-      </Group>
+        {generator.note && (
+          <Text size="xs" c="dimmed">
+            {generator.note}
+          </Text>
+        )}
+      </Stack>
     );
   }
 

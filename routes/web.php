@@ -10,6 +10,7 @@ use App\Http\Middleware\RedirectIfNotSetup;
 use App\Http\Controllers\VariableController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\RotationRequestController;
+use App\Http\Controllers\VariableGeneratorController;
 use App\Http\Controllers\Oauth\ApproveMcpAuthorizationController;
 
 // Setup (first-run)
@@ -66,6 +67,8 @@ Route::middleware(RedirectIfNotSetup::class)->group(function () {
         Route::patch('variables/{variable}', [VariableController::class, 'update'])->name('variables.update');
         Route::delete('variables/{variable}', [VariableController::class, 'destroy'])->name('variables.destroy');
         Route::post('variables/{variable}/rollback', [VariableController::class, 'rollback'])->name('variables.rollback');
+        Route::post('variables/{variable}/generate', [VariableGeneratorController::class, 'generate'])->name('variables.generate');
+        Route::post('variables/{variable}/generate-and-save', [VariableGeneratorController::class, 'store'])->name('variables.generate-and-save');
 
         // Rotation requests
         Route::get('rotations', [RotationRequestController::class, 'index'])->name('rotations.index');

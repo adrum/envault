@@ -1,4 +1,5 @@
 import { AppColor } from "@/colors";
+import type { GeneratorDescriptor } from "@/components/value-generator";
 import {
   DismissRotationModal,
   RotateModal,
@@ -15,6 +16,7 @@ import { useState } from "react";
 type RotationRow = RotationRequestSummary & {
   can_dismiss: boolean;
   can_rotate: boolean;
+  generator: GeneratorDescriptor | null;
   variable: { id: number; key: string; app_id: number; environment_id: number };
   app: { id: number; name: string; slug: string };
   environment: { id: number; label: string; color: AppColor } | null;
@@ -133,7 +135,9 @@ export default function RotationsIndex({
                               setRotateTarget({
                                 id: request.id,
                                 reason: request.reason,
+                                variableId: request.variable.id,
                                 variableKey: request.variable.key,
+                                generator: request.generator,
                                 appName: request.app.name,
                                 environmentLabel:
                                   request.environment?.label ?? null,

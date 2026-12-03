@@ -16,6 +16,7 @@ use App\Support\Rotation\SecretFingerprint;
 use App\Support\Rotation\SecretKeyDetector;
 use App\Support\Webhooks\WebhookDispatcher;
 use App\Actions\Variables\SaveVariableValue;
+use App\Support\Generators\SecretGenerators;
 use App\Actions\Rotation\ResolveRotationRequest;
 use App\Actions\Rotation\FlagVariablesForRotation;
 
@@ -24,7 +25,7 @@ class RotationRequestController extends Controller
     /**
      * Every open rotation request on apps the user can see, oldest first.
      */
-    public function index(Request $request): Response
+    public function index(Request $request, SecretGenerators $generators): Response
     {
         $user = $request->user();
 
@@ -44,6 +45,7 @@ class RotationRequestController extends Controller
                 ...$rotation->toArray(),
                 'can_dismiss' => $user->can('dismissRotation', $rotation->app),
                 'can_rotate' => $user->can('update', $rotation->variable),
+                'generator' => $generators->for($rotation->variable->key)?->toArray(),
             ]);
 
         return Inertia::render('rotations/index', [

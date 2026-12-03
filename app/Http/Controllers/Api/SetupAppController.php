@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\App;
 use App\Models\AppSetupToken;
+use App\Support\CliEnvironment;
 use Illuminate\Http\JsonResponse;
 use App\Http\Controllers\Controller;
 
@@ -31,23 +32,18 @@ class SetupAppController extends Controller
             ], 403);
         }
 
-        $authToken = $user->createToken(uniqid())->plainTextToken;
+        // The API token remembers the environment, so later pulls stay on it.
+        $environment = $setupToken->environment ?? $app->environments()->orderBy('id')->first();
+        $authToken = $user->createToken(uniqid(), $environment ? ['*', CliEnvironment::ability($environment)] : ['*'])->plainTextToken;
 
-        // If token is tied to an environment, only return that environment's variables
-        if ($setupToken->environment_id) {
-            $app->setRelation(
-                'variables',
-                $setupToken->environment->variables()->where('is_commented', false)->get()
-            );
-        } else {
-            $app->load(['variables' => fn ($query) => $query->where('is_commented', false)]);
-        }
+        $app->setRelation('variables', $environment ? $environment->variables()->where('is_commented', false)->get() : collect());
 
         $setupToken->delete();
 
         return response()->json([
             'authToken' => $authToken,
             'app' => $app,
+            'environment' => $environment ? CliEnvironment::describe($environment) : null,
         ]);
     }
 }

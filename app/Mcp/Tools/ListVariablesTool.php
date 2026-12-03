@@ -10,17 +10,18 @@ use App\Mcp\Support\VaultAccess;
 use Laravel\Mcp\ResponseFactory;
 use App\Mcp\Support\ResolvesVaultAccess;
 use App\Support\Rotation\SecretKeyDetector;
+use App\Support\Generators\SecretGenerators;
 use Laravel\Mcp\Server\Attributes\Description;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('List the variable keys in an app, optionally one environment, with whether each looks like a secret and whether it is flagged for rotation. Never returns values.')]
+#[Description('List the variable keys in an app, optionally one environment, with whether each looks like a secret, how Envault could generate a new value for it (generator.type: value, password, pair, or external when another service issues it) and whether it is flagged for rotation. Never returns values.')]
 class ListVariablesTool extends Tool
 {
     use ResolvesVaultAccess;
 
-    public function handle(Request $request, SecretKeyDetector $detector): Response|ResponseFactory
+    public function handle(Request $request, SecretKeyDetector $detector, SecretGenerators $generators): Response|ResponseFactory
     {
         $validated = $request->validate([
             'app' => ['required'],
@@ -58,6 +59,7 @@ class ListVariablesTool extends Tool
                 ...VaultAccess::describeVariable($variable),
                 'is_commented' => $variable->is_commented,
                 'looks_secret' => $detector->isSecret($variable->key),
+                'generator' => $generators->for($variable->key)?->toArray(),
                 'rotation_request' => $variable->openRotationRequest
                     ? VaultAccess::describeRotationRequest($variable->openRotationRequest)
                     : null,

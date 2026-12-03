@@ -98,6 +98,7 @@ it('lists every tool named in the instructions', function () {
     expect($advertised)->toEqualCanonicalizing([
         'get-started-tool', 'list-apps-tool', 'list-variables-tool', 'match-secret-tool',
         'list-rotation-requests-tool', 'propose-rotation-flags-tool', 'apply-rotation-flags-tool',
+        'propose-secret-generation-tool', 'apply-secret-generation-tool',
     ]);
 
     $instructions = (new ReflectionClass(\App\Mcp\Servers\EnvaultServer::class))
@@ -274,4 +275,70 @@ it('never returns a stored value or echoes a raw secret from any tool', function
             ->not->toContain('sk_live_raw')
             ->not->toContain('latest_version');
     }
+});
+
+it('generates and saves secrets without returning them', function () {
+    $collaboratorAdmin = User::factory()->create(['role' => UserRole::USER]);
+    $this->billing->collaborators()->attach($collaboratorAdmin, ['role' => 'admin']);
+    $private = mcpVariable($this->billing, $this->billingEnv, 'PASSPORT_PRIVATE_KEY', 'leaked-private-key');
+    $jwt = mcpVariable($this->billing, $this->billingEnv, 'MERCURE_JWT_SECRET', 'leaked-jwt-secret');
+    RotationRequest::factory()->create(['variable_id' => $private->id]);
+    Passport::actingAs($collaboratorAdmin, ['mcp:use']);
+
+    $proposal = callTool('propose-secret-generation-tool', ['variable_ids' => [$private->id, $jwt->id]])
+        ->assertOk()
+        ->assertJsonPath('result.isError', false)
+        ->json('result.structuredContent');
+
+    expect(collect($proposal['will_generate'])->pluck('keys')->all())
+        ->toBe([['PASSPORT_PRIVATE_KEY', 'PASSPORT_PUBLIC_KEY'], ['MERCURE_JWT_SECRET']])
+        ->and($private->versions()->count())->toBe(1);
+
+    $response = callTool('apply-secret-generation-tool', ['generation_id' => $proposal['generation_id']])
+        ->assertOk()
+        ->assertJsonPath('result.isError', false);
+
+    $newPrivate = $private->versions()->latest('id')->first()->value;
+    $newJwt = $jwt->versions()->latest('id')->first()->value;
+    $newPublic = $this->billing->variables()->where('key', 'PASSPORT_PUBLIC_KEY')->first()->versions()->latest('id')->first()->value;
+
+    expect($newJwt)->toMatch('/^[0-9a-f]{64}$/')
+        ->and($response->getContent())
+        ->not->toContain(substr($newJwt, 0, 16))
+        ->not->toContain('PRIVATE KEY')
+        ->and($response->json('result.structuredContent.saved.1.public_value'))->toBe($newPublic)
+        ->and(RotationRequest::sole()->resolution)->toBe(\App\Enums\RotationResolution::ROTATED);
+
+    expect(str_contains($newPrivate, 'PRIVATE KEY'))->toBeTrue();
+});
+
+it('refuses to generate keys another service issues, or for people who cannot edit', function () {
+    $stripe = mcpVariable($this->billing, $this->billingEnv, 'STRIPE_SECRET', 'sk_live_x');
+    $jwt = mcpVariable($this->billing, $this->billingEnv, 'JWT_SECRET', 'old');
+
+    Passport::actingAs($this->owner, ['mcp:use']);
+    callTool('propose-secret-generation-tool', ['variable_ids' => [$stripe->id]])
+        ->assertJsonPath('result.isError', true)
+        ->assertSee('Stripe');
+
+    Passport::actingAs($this->collaborator, ['mcp:use']);
+    callTool('propose-secret-generation-tool', ['variable_ids' => [$jwt->id]])
+        ->assertJsonPath('result.isError', true)
+        ->assertSee('not change its values');
+
+    expect($jwt->versions()->count())->toBe(1);
+});
+
+it('only applies a proposal with the tool that made it', function () {
+    $jwt = mcpVariable($this->billing, $this->billingEnv, 'JWT_SECRET', 'old');
+    Passport::actingAs($this->owner, ['mcp:use']);
+
+    $generationId = callTool('propose-secret-generation-tool', ['variable_ids' => [$jwt->id]])
+        ->json('result.structuredContent.generation_id');
+
+    callTool('apply-rotation-flags-tool', ['generation_id' => $generationId])->assertJsonPath('result.isError', true);
+    expect(RotationRequest::count())->toBe(0)->and($jwt->versions()->count())->toBe(1);
+
+    callTool('apply-secret-generation-tool', ['generation_id' => $generationId])->assertJsonPath('result.isError', false);
+    expect($jwt->versions()->count())->toBe(2);
 });

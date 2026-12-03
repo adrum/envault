@@ -32,12 +32,13 @@ class GetStartedTool extends Tool
                 '3. Call propose-rotation-flags-tool with the hash (or variable ids) and a reason saying where it was exposed. It writes nothing and returns a generation_id.',
                 '4. Show the proposal to the person and get an explicit yes.',
                 '5. Call apply-rotation-flags-tool with the generation_id.',
-                '6. Tell the person which secrets to rotate. A flag clears itself once someone saves a new value in Envault.',
+                '6. If Envault can generate the replacement itself (list-variables-tool shows generator.type value, password or pair), offer propose-secret-generation-tool then apply-secret-generation-tool: the new value is created and saved without you ever seeing it, and the flag clears. Otherwise tell the person which secrets to rotate at the provider; a flag clears once someone saves a new value in Envault.',
             ],
             'other_tools' => [
                 'list-apps-tool' => 'Apps and environments you can see, with open flag counts.',
                 'list-variables-tool' => 'Keys in an app or environment and whether each is flagged. No values.',
                 'list-rotation-requests-tool' => 'Open rotation flags, oldest first.',
+                'propose-secret-generation-tool' => 'Plan replacing secrets with values Envault generates and saves itself (APP_KEY, passwords, JWT secrets, Passport and VAPID key pairs). Apply with apply-secret-generation-tool after a yes.',
             ],
             'playbook_prompt' => 'found-a-secret-prompt walks through the whole procedure.',
         ]);

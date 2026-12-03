@@ -33,9 +33,9 @@ class ApplyRotationFlagsTool extends Tool
             'generation_id' => ['required', 'string', 'max:64'],
         ]);
 
-        $proposal = $proposals->find($validated['generation_id']);
+        $proposal = $proposals->find($validated['generation_id'], $access->user, RotationProposals::KIND_ROTATION_FLAGS);
 
-        if ($proposal === null || $proposal['user_id'] !== $access->user->id) {
+        if ($proposal === null) {
             return Response::error('That generation_id is unknown, expired or already applied. Call propose-rotation-flags-tool again.');
         }
 

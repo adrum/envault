@@ -16,12 +16,14 @@ use Laravel\Mcp\Server\Attributes\Version;
 use App\Mcp\Tools\ListRotationRequestsTool;
 use App\Mcp\Tools\ProposeRotationFlagsTool;
 use Laravel\Mcp\Server\Contracts\Transport;
+use App\Mcp\Tools\ApplySecretGenerationTool;
+use App\Mcp\Tools\ProposeSecretGenerationTool;
 use Laravel\Mcp\Server\Attributes\Instructions;
 
 #[Name('Envault')]
 #[Version('1.0.0')]
 #[Icon('/mcp-icon.png', mimeType: 'image/png', sizes: ['256x256'])]
-#[Instructions('Envault stores environment variables; this server tracks which secrets need rotating. It never returns or accepts secret values. Start at get-started-tool. When you find an exposed secret, follow found-a-secret-prompt: hash the value locally (printf \'%s\' "$VALUE" | shasum -a 256), look it up with match-secret-tool, then flag it in two calls: propose-rotation-flags-tool returns what would be flagged and a generation_id and writes nothing; show it to the person, get an explicit yes, then call apply-rotation-flags-tool with the generation_id. Browse with list-apps-tool, list-variables-tool and list-rotation-requests-tool.')]
+#[Instructions('Envault stores environment variables; this server tracks which secrets need rotating. It never returns or accepts secret values. Start at get-started-tool. When you find an exposed secret, follow found-a-secret-prompt: hash the value locally (printf \'%s\' "$VALUE" | shasum -a 256), look it up with match-secret-tool, then flag it in two calls: propose-rotation-flags-tool returns what would be flagged and a generation_id and writes nothing; show it to the person, get an explicit yes, then call apply-rotation-flags-tool with the generation_id. To replace a secret Envault can create itself (APP_KEY, passwords, JWT secrets, Passport or VAPID key pairs), use propose-secret-generation-tool then apply-secret-generation-tool: Envault generates and saves the value, and it is never shown to you. Browse with list-apps-tool, list-variables-tool and list-rotation-requests-tool.')]
 class EnvaultServer extends Server
 {
     public function __construct(Transport $transport)
@@ -39,6 +41,8 @@ class EnvaultServer extends Server
         ListRotationRequestsTool::class,
         ProposeRotationFlagsTool::class,
         ApplyRotationFlagsTool::class,
+        ProposeSecretGenerationTool::class,
+        ApplySecretGenerationTool::class,
     ];
 
     protected array $prompts = [

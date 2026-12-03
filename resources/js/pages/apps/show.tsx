@@ -356,6 +356,10 @@ export default function AppShow({
   }, [app, canManage]);
 
   const currentSetupToken = currentEnv ? setupTokens[currentEnv.id] : null;
+  // One login per computer, then link each project: no token on the command line.
+  const linkCommand = currentEnv
+    ? `envault login ${window.location.host}\nenvault link --app ${app.slug} --env ${currentEnv.slug}`
+    : "";
   const setupCommand =
     currentEnv && currentSetupToken
       ? `npx envault ${window.location.host} ${app.id} ${currentSetupToken}`
@@ -776,20 +780,28 @@ export default function AppShow({
       })()}
 
       {/* Set up this app */}
-      {setupCommand && (
+      {currentEnv && (
         <div className="mb-6 overflow-hidden rounded-md border border-border bg-background shadow">
-          <div className="px-4 py-5 sm:px-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-5 sm:px-6">
             <h3 className="text-lg leading-6 font-bold text-gray-900 dark:text-gray-100">
               Set up this app
             </h3>
+            <a
+              href="https://adrum.github.io/envault-cli/"
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm text-primary hover:underline"
+            >
+              Install the Envault CLI
+            </a>
           </div>
           <div className="flex items-stretch border-t border-gray-200 dark:border-gray-700">
-            <div className="flex flex-1 items-center bg-gray-800 px-4 py-4 sm:px-6">
-              <code className="font-mono text-sm text-gray-200">
-                {setupCommand}
+            <div className="flex min-w-0 flex-1 items-center overflow-x-auto bg-gray-800 px-4 py-4 sm:px-6">
+              <code className="font-mono text-sm whitespace-pre text-gray-200">
+                {linkCommand}
               </code>
             </div>
-            <CopyButton value={setupCommand}>
+            <CopyButton value={linkCommand}>
               {({ copied, copy }) => (
                 <button
                   onClick={copy}
@@ -804,6 +816,20 @@ export default function AppShow({
               )}
             </CopyButton>
           </div>
+          {setupCommand && (
+            <details className="border-t border-gray-200 px-4 py-3 text-sm sm:px-6 dark:border-gray-700">
+              <summary className="cursor-pointer text-gray-500">
+                Using <code>npx envault</code>?
+              </summary>
+              <p className="mt-2 text-gray-500">
+                The Node.js CLI connects with a one-time setup token (valid for
+                10 minutes):
+              </p>
+              <code className="mt-1 block font-mono break-all">
+                {setupCommand}
+              </code>
+            </details>
+          )}
         </div>
       )}
 

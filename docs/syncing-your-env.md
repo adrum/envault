@@ -12,19 +12,27 @@ Use the [Envault CLI](https://adrum.github.io/envault-cli/) to keep a project's 
 curl -fsSL https://raw.githubusercontent.com/adrum/envault-cli/main/install.sh | sh
 ```
 
-### Connecting a project
+### Signing in
 
-Each environment tab on an app's page shows a setup command. Run it in your project folder:
+Sign in once on each computer. Your browser opens so you can approve it, with SSO or passkeys if you use them:
 
 ```sh
-envault envault.example.com 84632 iCNaGGLou6v0mRas
+envault login envault.example.com
 ```
 
-The token is single-use and expires after 10 minutes. The command connects the project to **that environment**, saves the connection in your user config folder (`~/.config/envault`, so no token is left in the project), and updates your `.env`.
+### Linking a project
+
+In a project folder, connect it to an app and environment:
+
+```sh
+envault link
+```
+
+It lists the apps and environments you can see and asks which to use. The **Set up this app** panel on an app's page shows the exact command with `--app` and `--env` filled in. Nothing is written into the project except `.env`: the link lives in your user config folder (`~/.config/envault`).
 
 ### Pulling changes
 
-After setup, pull the latest values from the same environment with:
+After linking, pull the latest values from the same environment with:
 
 ```sh
 envault
@@ -53,6 +61,6 @@ By default only variables already present in your `.env` are updated, so a pull 
 
 ### The Node.js CLI
 
-The original `npx envault` CLI still works with the same setup command. It keeps its connection in a `.envault.json` file in the project; the new CLI reads that file and offers to move it into your config folder, so projects can switch without setting up again.
+The original `npx envault` CLI still works, using the one-time setup command under **Using `npx envault`?** in an app's **Set up this app** panel. It keeps its connection in a `.envault.json` file in the project; the new CLI reads that file and offers to move it into your config folder, so projects can switch without setting up again.
 
 See the [CLI documentation](https://adrum.github.io/envault-cli/) for every command and option.

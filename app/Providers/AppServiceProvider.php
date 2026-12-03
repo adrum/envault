@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use App\Support\McpTokenScope;
 use Laravel\Passport\Passport;
+use App\Support\CliEnvironment;
 use Laravel\Mcp\Server\Registrar;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
@@ -126,6 +127,7 @@ class AppServiceProvider extends ServiceProvider
             Registrar::OAUTH_SCOPE => 'Look up apps and flag secrets for rotation',
             McpTokenScope::READ => 'Look up apps, variable keys and rotation flags',
             McpTokenScope::WRITE => 'Flag secrets for rotation',
+            CliEnvironment::SCOPE => 'Read the variable values of every app you can see, to sync them to this computer',
         ]);
 
         // Passport ships no consent screen; without one /oauth/authorize fails at
@@ -139,7 +141,11 @@ class AppServiceProvider extends ServiceProvider
                     ->map(fn ($scope): array => ['id' => $scope->id, 'description' => $scope->description])
                     ->values()
                     ->all(),
-                'canReduceToReadOnly' => $requestedScopeIds->intersect([Registrar::OAUTH_SCOPE, McpTokenScope::WRITE])->isNotEmpty(),
+                'canReduceToReadOnly' => $requestedScopeIds->intersect([Registrar::OAUTH_SCOPE, McpTokenScope::WRITE])->isNotEmpty()
+                    && !$requestedScopeIds->contains(CliEnvironment::SCOPE),
+                'readsValues' => $requestedScopeIds->contains(CliEnvironment::SCOPE),
+                'valuesRefused' => $requestedScopeIds->contains(CliEnvironment::SCOPE)
+                    && !CliEnvironment::isLoopbackRedirect($parameters['request']->query('redirect_uri')),
                 'authToken' => $parameters['authToken'],
                 'csrfToken' => csrf_token(),
             ])->toResponse(request());

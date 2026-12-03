@@ -19,6 +19,27 @@ class CliEnvironment
 {
     public const ABILITY_PREFIX = 'environment:';
 
+    /**
+     * The OAuth scope that lets the Envault CLI read variable values. Only
+     * clients that sign in through a loopback callback (the CLI on your
+     * machine) can be granted it; MCP connectors never are.
+     */
+    public const SCOPE = 'cli:read';
+
+    /**
+     * Whether an OAuth redirect URI lands on the signing-in computer itself,
+     * as the CLI's sign-in does. Hosted connectors redirect elsewhere.
+     */
+    public static function isLoopbackRedirect(?string $redirectUri): bool
+    {
+        $parts = parse_url((string) $redirectUri);
+
+        return is_array($parts)
+            && ($parts['scheme'] ?? null) === 'http'
+            && !isset($parts['user'], $parts['pass'])
+            && in_array($parts['host'] ?? null, ['localhost', '127.0.0.1', '[::1]'], true);
+    }
+
     public static function ability(Environment $environment): string
     {
         return self::ABILITY_PREFIX . $environment->id;

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Oauth;
 
 use Illuminate\Http\Request;
 use App\Support\McpTokenScope;
+use App\Support\CliEnvironment;
 use Laravel\Mcp\Server\Registrar;
 use Laravel\Passport\Bridge\Scope;
 use Psr\Http\Message\ResponseInterface;
@@ -26,6 +27,17 @@ class ApproveMcpAuthorizationController extends ApproveAuthorizationController
     public function approve(Request $request, ResponseInterface $psrResponse): Response
     {
         $authRequest = $this->getAuthRequestFromSession($request);
+
+        $requestsValues = collect($authRequest->getScopes())
+            ->contains(fn ($scope): bool => $scope->getIdentifier() === CliEnvironment::SCOPE);
+
+        // Reading values is for the CLI on this computer only, never a hosted
+        // connector, whatever it asks for and whoever clicks approve.
+        abort_if(
+            $requestsValues && !CliEnvironment::isLoopbackRedirect($authRequest->getRedirectUri()),
+            403,
+            'Only the Envault CLI on your own computer can be given access to variable values.',
+        );
 
         if ($request->boolean('reduce_to_read_only')) {
             $impliesWrite = collect($authRequest->getScopes())

@@ -1,5 +1,13 @@
 import { Head, setLayoutProps } from "@inertiajs/react";
-import { Button, Checkbox, Group, List, Stack, Text } from "@mantine/core";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Group,
+  List,
+  Stack,
+  Text,
+} from "@mantine/core";
 import { useState } from "react";
 
 type Props = {
@@ -7,13 +15,17 @@ type Props = {
   scopes: { id: string; description: string }[];
   /** True when the request implies write access, so narrowing it means something. */
   canReduceToReadOnly: boolean;
+  /** The client asks to read variable values (the Envault CLI). */
+  readsValues: boolean;
+  /** It asks to read values but doesn't sign in on this computer, so it can't be approved. */
+  valuesRefused: boolean;
   authToken: string;
   csrfToken: string;
 };
 
 /**
  * Consent screen for connecting an MCP client (Claude Code, Claude Desktop,
- * claude.ai) to the signed-in user's account.
+ * claude.ai) or the Envault CLI to the signed-in user's account.
  *
  * Both buttons are native form posts, not Inertia visits: Passport answers
  * with a redirect to the client's callback on another origin, which an XHR
@@ -24,6 +36,8 @@ export default function OauthAuthorize({
   client,
   scopes,
   canReduceToReadOnly,
+  readsValues,
+  valuesRefused,
   authToken,
   csrfToken,
 }: Props) {
@@ -55,11 +69,25 @@ export default function OauthAuthorize({
           </div>
         )}
 
-        <Text size="sm" c="dimmed">
-          It can see every app you can see, and flag secrets for rotation as
-          you. It can never read or change secret values. Only approve this if
-          you started the connection yourself.
-        </Text>
+        {valuesRefused ? (
+          <Alert color="red" title="This connection can't be approved">
+            It asks to read your variable values, which only the Envault CLI
+            signing in on your own computer can do. If you didn't start this,
+            cancel it.
+          </Alert>
+        ) : readsValues ? (
+          <Alert color="orange" title="This gives access to secret values">
+            It can read the values of every variable in every app you can see,
+            to sync them to the computer you're signing in from. Only approve
+            this if you just ran <code>envault login</code> yourself.
+          </Alert>
+        ) : (
+          <Text size="sm" c="dimmed">
+            It can see every app you can see, and flag secrets for rotation as
+            you. It can never read or change secret values. Only approve this if
+            you started the connection yourself.
+          </Text>
+        )}
 
         {canReduceToReadOnly && (
           <Checkbox
@@ -104,7 +132,7 @@ export default function OauthAuthorize({
             <Button
               type="submit"
               fullWidth
-              disabled={submitting !== null}
+              disabled={submitting !== null || valuesRefused}
               loading={submitting === "approve"}
             >
               {readOnly ? "Approve read-only" : "Approve"}

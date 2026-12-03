@@ -1,0 +1,29 @@
+title: Envault
+description: Self-hosted secrets and environment variable management for teams.
+url: https://adrum.github.io
+baseurl: /envault
+
+remote_theme: just-the-docs/just-the-docs@v0.10.1
+plugins:
+  - jekyll-remote-theme
+  - jekyll-relative-links
+
+relative_links:
+  enabled: true
+  collections: false
+
+search_enabled: true
+heading_anchors: true
+back_to_top: true
+
+aux_links:
+  "Envault CLI docs": https://adrum.github.io/envault-cli/
+  "GitHub": https://github.com/adrum/envault
+
+gh_edit_link: true
+gh_edit_repository: https://github.com/adrum/envault
+gh_edit_branch: main
+gh_edit_source: docs
+gh_edit_view_mode: edit
+
+footer_content: "Envault is open source under the MIT license."

@@ -20,7 +20,7 @@ Each environment tab on an app's page shows a setup command. Run it in your proj
 envault envault.example.com 84632 iCNaGGLou6v0mRas
 ```
 
-The token is single-use and expires after 10 minutes. The command connects the project to **that environment**, saves the connection to `.envault.json` (and adds it to `.gitignore`, since it holds an API token), and updates your `.env`.
+The token is single-use and expires after 10 minutes. The command connects the project to **that environment**, saves the connection in your user config folder (`~/.config/envault`, so no token is left in the project), and updates your `.env`.
 
 ### Pulling changes
 
@@ -53,6 +53,6 @@ By default only variables already present in your `.env` are updated, so a pull 
 
 ### The Node.js CLI
 
-The original `npx envault` CLI still works with the same setup command and reads the same `.envault.json`, so projects can move to the new CLI without setting up again.
+The original `npx envault` CLI still works with the same setup command. It keeps its connection in a `.envault.json` file in the project; the new CLI reads that file and offers to move it into your config folder, so projects can switch without setting up again.
 
 See the [CLI documentation](https://adrum.github.io/envault-cli/) for every command and option.

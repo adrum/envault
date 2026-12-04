@@ -1,53 +1,43 @@
 <p align="center">
-    <a href="https://github.com/envault/envault"><img src="https://user-images.githubusercontent.com/41773797/103277136-3cf26880-49c0-11eb-8e8d-a8feec4f27a2.png" alt="Envault banner" style="width: 100%; max-width: 800px;" /></a>
+    <a href="https://github.com/adrum/envault"><img src="https://user-images.githubusercontent.com/41773797/103277136-3cf26880-49c0-11eb-8e8d-a8feec4f27a2.png" alt="Envault banner" style="width: 100%; max-width: 800px;" /></a>
 </p>
 
 <h1 align="center">Envault</h1>
 
 <p align="center">
-    <a href="https://github.com/envault/envault/actions"><img alt="Tests passing" src="https://img.shields.io/badge/Tests-passing-green?style=for-the-badge&logo=github"></a>
-    <a href="https://laravel.com"><img alt="Laravel v8.x" src="https://img.shields.io/badge/Laravel-v8.x-FF2D20?style=for-the-badge&logo=laravel"></a>
-    <a href="https://laravel-livewire.com"><img alt="Livewire v2.x" src="https://img.shields.io/badge/Livewire-v2.x-FB70A9?style=for-the-badge"></a>
-    <a href="https://php.net"><img alt="PHP 8" src="https://img.shields.io/badge/PHP-8-777BB4?style=for-the-badge&logo=php"></a>
+    <a href="https://github.com/adrum/envault/actions/workflows/tests.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/adrum/envault/tests.yml?branch=main&label=Tests&style=for-the-badge&logo=github"></a>
+    <a href="https://laravel.com"><img alt="Laravel 13" src="https://img.shields.io/badge/Laravel-13-FF2D20?style=for-the-badge&logo=laravel"></a>
+    <a href="https://inertiajs.com"><img alt="Inertia + React" src="https://img.shields.io/badge/Inertia-React-9553E9?style=for-the-badge&logo=react"></a>
+    <a href="https://php.net"><img alt="PHP 8.4+" src="https://img.shields.io/badge/PHP-8.4+-777BB4?style=for-the-badge&logo=php"></a>
 </p>
 
-[Envault](https://github.com/envault/envault) is a tool to share .env secrets.
+Envault is a self-hosted tool for sharing `.env` secrets with your team. It keeps everyone's local `.env` files in sync across all your projects and environments.
 
-It lets you manage and sync your entire team’s local .env files, across all your projects, so you’re all kept up to date with the latest changes.
+**[Read the documentation →](https://adrum.github.io/envault/)**
 
-Simply install Envault onto your own web server and you're ready to sync all your projects. 🚀
+## Features
 
-[**Interested? Click here to watch a demo of the app.**](https://vimeo.com/414894566)
+- **Apps and environments**: keep variables per app and per environment, with version history and rollback.
+- **CLI sync**: `envault login` signs in through the browser (no tokens to copy), and `envault pull` writes your `.env`. See the [Envault CLI](https://github.com/adrum/envault-cli).
+- **Rotation flags**: mark leaked or stale variables as needing rotation, then rotate or dismiss them from one queue. [Docs](https://adrum.github.io/envault/rotations.html)
+- **Secret generators**: one click generates `APP_KEY`, passwords, JWT secrets, Passport and VAPID key pairs, and more. [Docs](https://adrum.github.io/envault/generating-secrets.html)
+- **MCP server**: AI agents can check whether a secret they found is stored in Envault and flag it for rotation, without ever seeing values. [Docs](https://adrum.github.io/envault/mcp.html)
+- **Team access**: per-app collaborators, SSO, email-code sign-in, Slack notifications and webhooks.
 
-## Requirements
+## Install the CLI
 
-- PHP 7.4 or higher
-- HTTP server with PHP support (e.g.: Apache, Nginx, Caddy)
-- [Composer](https://getcomposer.org)
-- [A database](https://laravel.com/docs/master/database#introduction)
-- [A mail provider](https://laravel.com/docs/master/mail#introduction)
+```sh
+curl -fsSL https://raw.githubusercontent.com/adrum/envault-cli/main/install.sh | sh
+envault login https://envault.example.com
+envault link --app my-app --env local
+envault pull
+```
 
-## Setup
-
-Envault is built on [the Laravel PHP framework](https://laravel.com). This makes installation very simple.
-
-1. Clone this repository onto your server and run `composer update`.
-2. Copy the `.env.example` to `.env`.
-3. Generate a new `APP_KEY` in your `.env` by running `php artisan key:generate` in the terminal.
-4. Ensure that the `APP_URL` in `.env` matches the address of your Envault server.
-5. Create a new database. For more details on the databases supported, please refer to [the Laravel documentation](https://laravel.com/docs/master/database#introduction). Fill out any appropriate connection details in your `.env` file.
-6. Run `php artisan migrate` to prepare your database.
-7. Configure outgoing mail from your Envault server. For more details on the mail drivers supported, please refer to [the Laravel documentation](https://laravel.com/docs/master/mail#introduction). Fill out any appropriate connection details in your `.env` file.
-8. Set up a scheduled task to run `php artisan schedule:run` every minute. For more details, please refer to [the Laravel documentation](https://laravel.com/docs/master/scheduling#introduction).
-9. Visit your Envault server URL and setup your owner account.
-
-We also have installation guides for specific platforms like [Laravel Forge](https://vimeo.com/414958726) and [Laravel Vapor](https://github.com/envault/envault/wiki/Installing-Envault-on-Laravel-Vapor).
+The setup panel on each app shows the exact commands. See the [CLI docs](https://adrum.github.io/envault-cli/) for multiple servers, updates and migrating from `npx envault`.
 
 ## Running with Docker
 
-Envault ships with a `Dockerfile` that builds a production image (FrankenPHP + scheduler + queue worker via supervisord).
-
-1. Create necessary files:
+The image runs FrankenPHP with the scheduler and queue worker under supervisord.
 
 ### compose.yml
 
@@ -99,67 +89,50 @@ DB_PASSWORD=secret
 REDIS_HOST=redis
 ```
 
-2. Generate an `APP_KEY` and put it in `.env`:
+Generate an `APP_KEY`:
 
-```
+```sh
 docker run --rm composer:2 php -r "echo 'base64:'.base64_encode(random_bytes(32)).PHP_EOL;"
 ```
 
-3. Start the container:
+Then start it:
 
-```
+```sh
 docker compose up -d
 ```
 
-Envault will be available at <http://localhost:8080>. Migrations run automatically on container start.
+Envault runs at <http://localhost:8080>. Migrations run on container start.
 
-## Update Guide (non-Docker)
+To use the MCP server or `envault login`, also set `PASSPORT_PRIVATE_KEY` and `PASSPORT_PUBLIC_KEY`. See [Deployment](https://adrum.github.io/envault/deployment.html).
 
-After you update Envault from this repository, please run the following commands on your server. If you're using a platform like Laravel Forge, these can be added to your deploy script:
+## Running without Docker
 
-```
-composer install
-php artisan migrate
-php artisan view:cache
+Requirements: PHP 8.4+, Composer, Node with pnpm, a database, and a mail provider.
+
+1. Clone this repository, then run `composer install` and `pnpm install && pnpm run build`.
+2. Copy `.env.example` to `.env` and run `php artisan key:generate`.
+3. Set `APP_URL`, your database and your mail settings in `.env`.
+4. Run `php artisan migrate`.
+5. Schedule `php artisan schedule:run` every minute and run a queue worker.
+6. Visit your server URL and set up the owner account.
+
+### Updating
+
+```sh
+composer install --no-dev
+pnpm install && pnpm run build
+php artisan migrate --force
+php artisan optimize
 php artisan queue:restart
 ```
 
-## Documentation
+Release notes list any one-off steps, such as `php artisan envault:fingerprint-versions` when upgrading to 3.9.
 
-### The Basics
+## Need help?
 
-- [Introduction](https://vimeo.com/414894566)
-- [Creating a new app](https://github.com/envault/envault/wiki/Creating-an-app)
-- [Creating a new variable](https://github.com/envault/envault/wiki/Creating-a-new-variable)
-- [Syncing to your local .env](https://github.com/envault/envault/wiki/Syncing-to-your-local-.env)
-- [Update a variable](https://github.com/envault/envault/wiki/Update-a-variable)
+- Bugs and feature requests: [open an issue](https://github.com/adrum/envault/issues/new).
+- Vulnerabilities: see the [security policy](SECURITY.md).
 
-### Diving Deeper
+## Credits
 
-- [Importing variables from .env format](https://github.com/envault/envault/wiki/Importing-variables-from-.env-format)
-- [Rolling back a variable to a previous version](https://github.com/envault/envault/wiki/Rolling-back-a-variable-to-a-previous-version)
-- [Managing Slack notifications](https://github.com/envault/envault/wiki/Managing-Slack-notifications)
-- [Update an app](https://github.com/envault/envault/wiki/Update-an-app)
-
-### Users and Permissions
-
-- [Creating a new user](https://github.com/envault/envault/wiki/Creating-a-new-user)
-- [Managing a user's permissions](https://github.com/envault/envault/wiki/Managing-a-user's-permissions)
-- [Managing an app's collaborators](https://github.com/envault/envault/wiki/Managing-an-app's-collaborators)
-- [Updating a user's details](https://github.com/envault/envault/wiki/Updating-a-user's-details)
-
-## Roadmap
-
-- [✅ Multiple environments per app.](https://github.com/envault/envault/discussions/23)
-- [Webooks.](https://github.com/envault/envault/discussions/17)
-- [Granular user permissions system.](https://github.com/envault/envault/discussions/15)
-- Bidirectional syncing.
-- [✅ Docker image.](https://github.com/envault/envault/discussions/1)
-
-## Need Help?
-
-🐞 If you spot a bug with Envault, please [submit a detailed issue](https://github.com/envault/envault/issues/new), and wait for assistance.
-
-🤔 If you have a question or feature request, please [start a new discussion](https://github.com/envault/envault/discussions/new).
-
-🔐 If you discover a vulnerability within Envault, please review our [security policy](https://github.com/envault/envault/blob/main/SECURITY.md).
+Envault was created by the [envault/envault](https://github.com/envault/envault) project. This fork is maintained at [adrum/envault](https://github.com/adrum/envault). MIT licensed.

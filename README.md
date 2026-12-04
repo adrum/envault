@@ -131,7 +131,7 @@ Release notes list any one-off steps, such as `php artisan envault:fingerprint-v
 ## Need help?
 
 - Bugs and feature requests: [open an issue](https://github.com/adrum/envault/issues/new).
-- Vulnerabilities: see the [security policy](SECURITY.md).
+- Vulnerabilities: [report them privately](https://github.com/adrum/envault/security/advisories/new). See the [security policy](SECURITY.md).
 
 ## Credits
 

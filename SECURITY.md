@@ -10,4 +10,4 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability within Envault, please open an issue via GitHub.
+If you discover a security vulnerability within Envault, please report it privately through [GitHub's private vulnerability reporting](https://github.com/adrum/envault/security/advisories/new). Please don't open a public issue.

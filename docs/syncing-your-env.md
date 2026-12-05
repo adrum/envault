@@ -14,11 +14,13 @@ curl -fsSL https://raw.githubusercontent.com/adrum/envault-cli/main/install.sh |
 
 ### Signing in
 
-Sign in once on each computer. Your browser opens so you can approve it, with SSO or passkeys if you use them:
+Sign in once on each computer:
 
 ```sh
 envault login envault.example.com
 ```
+
+The CLI shows a short code and opens your browser. Check the code matches, then approve it, signing in with SSO or passkeys if you use them. Over SSH or on a machine without a browser, open the link it prints on any device, such as your phone, and enter the code there.
 
 ### Linking a project
 

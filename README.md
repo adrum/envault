@@ -18,7 +18,7 @@ Envault is a self-hosted tool for sharing `.env` secrets with your team. It keep
 ## Features
 
 - **Apps and environments**: keep variables per app and per environment, with version history and rollback.
-- **CLI sync**: `envault login` signs in through the browser (no tokens to copy), and `envault pull` writes your `.env`. See the [Envault CLI](https://github.com/adrum/envault-cli).
+- **CLI sync**: `envault login` shows a code you approve in the browser (no tokens to copy), and `envault pull` writes your `.env`. See the [Envault CLI](https://github.com/adrum/envault-cli).
 - **Rotation flags**: mark leaked or stale variables as needing rotation, then rotate or dismiss them from one queue. [Docs](https://adrum.github.io/envault/rotations.html)
 - **Secret generators**: one click generates `APP_KEY`, passwords, JWT secrets, Passport and VAPID key pairs, and more. [Docs](https://adrum.github.io/envault/generating-secrets.html)
 - **MCP server**: AI agents can check whether a secret they found is stored in Envault and flag it for rotation, without ever seeing values. [Docs](https://adrum.github.io/envault/mcp.html)

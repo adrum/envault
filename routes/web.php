@@ -12,6 +12,8 @@ use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\RotationRequestController;
 use App\Http\Controllers\VariableGeneratorController;
 use App\Http\Controllers\Oauth\ApproveMcpAuthorizationController;
+use Laravel\Passport\Http\Controllers\DeviceAuthorizationController;
+use App\Http\Controllers\Oauth\ApproveCliDeviceAuthorizationController;
 
 // Setup (first-run)
 Route::middleware(RedirectIfSetup::class)->group(function () {
@@ -104,6 +106,18 @@ Route::middleware(RedirectIfNotSetup::class)->group(function () {
 Route::middleware(['web', 'auth'])
     ->post('oauth/authorize', [ApproveMcpAuthorizationController::class, 'approve'])
     ->name('passport.authorizations.approve');
+
+// Device-flow sign-in (`envault login`). Approval refuses value access to any
+// client but the CLI's own; looking up a code is rate limited so codes can't be
+// guessed. Both replace Passport's routes of the same name.
+Route::middleware(['web', 'auth'])->group(function () {
+    Route::get('oauth/device/authorize', DeviceAuthorizationController::class)
+        ->middleware('throttle:20,1')
+        ->name('passport.device.authorizations.authorize');
+
+    Route::post('oauth/device/authorize', ApproveCliDeviceAuthorizationController::class)
+        ->name('passport.device.authorizations.approve');
+});
 
 require __DIR__ . '/settings.php';
 require __DIR__ . '/sso.php';

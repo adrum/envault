@@ -30,10 +30,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // MCP clients only use the authorization code flow; the device flow has no
-        // views here and would otherwise publish /oauth/device routes that error.
-        Passport::$deviceCodeGrantEnabled = false;
-
         if ($this->app->environment('local') && class_exists(\Laravel\Telescope\TelescopeServiceProvider::class)) {
             $this->app->register(\Laravel\Telescope\TelescopeServiceProvider::class);
             $this->app->register(TelescopeServiceProvider::class);
@@ -146,6 +142,34 @@ class AppServiceProvider extends ServiceProvider
                 'readsValues' => $requestedScopeIds->contains(CliEnvironment::SCOPE),
                 'valuesRefused' => $requestedScopeIds->contains(CliEnvironment::SCOPE)
                     && !CliEnvironment::isLoopbackRedirect($parameters['request']->query('redirect_uri')),
+                'action' => '/oauth/authorize',
+                'userCode' => null,
+                'authToken' => $parameters['authToken'],
+                'csrfToken' => csrf_token(),
+            ])->toResponse(request());
+        });
+
+        // The device flow, which `envault login` uses: the person types (or
+        // follows a link with) the code the CLI shows, then approves it here.
+        Passport::deviceUserCodeView(fn (array $parameters) => inertia('auth/oauth-device', [
+            'userCode' => old('user_code', $parameters['request']->query('user_code')),
+            'status' => session('status'),
+        ])->toResponse(request()));
+
+        Passport::deviceAuthorizationView(function (array $parameters) {
+            $readsValues = collect($parameters['scopes'])->contains(fn ($scope): bool => $scope->id === CliEnvironment::SCOPE);
+
+            return inertia('auth/oauth-authorize', [
+                'client' => ['name' => $parameters['client']->name],
+                'scopes' => collect($parameters['scopes'])
+                    ->map(fn ($scope): array => ['id' => $scope->id, 'description' => $scope->description])
+                    ->values()
+                    ->all(),
+                'canReduceToReadOnly' => false,
+                'readsValues' => $readsValues,
+                'valuesRefused' => $readsValues && !CliEnvironment::mayReadValues($parameters['client']->getKey()),
+                'action' => '/oauth/device/authorize',
+                'userCode' => $parameters['request']->query('user_code'),
                 'authToken' => $parameters['authToken'],
                 'csrfToken' => csrf_token(),
             ])->toResponse(request());

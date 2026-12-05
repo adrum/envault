@@ -130,3 +130,110 @@ test('a hosted client asking to read values cannot be approved', function () {
         ->post('/oauth/authorize', ['auth_token' => session('authToken')])
         ->assertForbidden();
 });
+
+/**
+ * Starts a device-flow sign-in as `envault login` does.
+ *
+ * @return array{device_code: string, user_code: string, verification_uri: string, verification_uri_complete: string, interval: int}
+ */
+function cliDeviceCode(string $clientId, string $scope = 'cli:read'): array
+{
+    return test()->postJson('/oauth/device/code', ['client_id' => $clientId, 'scope' => $scope])->assertOk()->json();
+}
+
+function cliDeviceToken(string $clientId, string $deviceCode): Illuminate\Testing\TestResponse
+{
+    return test()->postJson('/oauth/token', [
+        'grant_type' => 'urn:ietf:params:oauth:grant-type:device_code',
+        'client_id' => $clientId,
+        'device_code' => $deviceCode,
+    ]);
+}
+
+test('the CLI learns how to sign in without a token', function () {
+    $first = $this->getJson('/api/v2/cli')
+        ->assertOk()
+        ->assertJsonPath('scope', 'cli:read')
+        ->assertJsonPath('device_authorization_endpoint', url('/oauth/device/code'))
+        ->assertJsonPath('verification_uri', url('/oauth/device'))
+        ->json('client_id');
+
+    expect($this->getJson('/api/v2/cli')->json('client_id'))->toBe($first);
+});
+
+test('the CLI signs in with a code approved in the browser and can then read values', function () {
+    $clientId = $this->getJson('/api/v2/cli')->json('client_id');
+    $device = cliDeviceCode($clientId);
+
+    cliDeviceToken($clientId, $device['device_code'])
+        ->assertStatus(400)
+        ->assertJsonPath('error', 'authorization_pending');
+
+    $this->actingAs($this->collaborator)
+        ->get('/oauth/device?user_code=' . $device['user_code'])
+        ->assertRedirect();
+
+    $this->actingAs($this->collaborator)
+        ->get('/oauth/device/authorize?user_code=' . $device['user_code'])
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('auth/oauth-authorize')
+            ->where('action', '/oauth/device/authorize')
+            ->where('userCode', $device['user_code'])
+            ->where('readsValues', true)
+            ->where('valuesRefused', false));
+
+    $this->actingAs($this->collaborator)
+        ->post('/oauth/device/authorize', ['auth_token' => session('authToken')])
+        ->assertRedirect('/oauth/device')
+        ->assertSessionHas('status', 'authorization-approved');
+
+    $this->travel(6)->seconds();
+    $token = cliDeviceToken($clientId, $device['device_code'])->assertOk()->json('access_token');
+
+    auth()->forgetGuards();
+
+    $this->withToken($token)->getJson('/api/v2/apps')->assertOk()->assertJsonCount(1, 'apps');
+});
+
+test('a denied device code never gets a token', function () {
+    $clientId = $this->getJson('/api/v2/cli')->json('client_id');
+    $device = cliDeviceCode($clientId);
+
+    $this->actingAs($this->collaborator)->get('/oauth/device/authorize?user_code=' . $device['user_code']);
+    $this->actingAs($this->collaborator)
+        ->delete('/oauth/device/authorize', ['auth_token' => session('authToken')])
+        ->assertSessionHas('status', 'authorization-denied');
+
+    $this->travel(6)->seconds();
+    cliDeviceToken($clientId, $device['device_code'])->assertUnauthorized()->assertJsonPath('error', 'access_denied');
+});
+
+test('other device clients cannot be given access to values', function () {
+    $other = app(ClientRepository::class)->createDeviceAuthorizationGrantClient('Not the CLI', confidential: false);
+    $device = cliDeviceCode($other->id);
+
+    $this->actingAs($this->collaborator)
+        ->get('/oauth/device/authorize?user_code=' . $device['user_code'])
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('valuesRefused', true));
+
+    $this->actingAs($this->collaborator)
+        ->post('/oauth/device/authorize', ['auth_token' => session('authToken')])
+        ->assertForbidden();
+});
+
+test('an unknown code sends the person back to try again', function () {
+    $this->actingAs($this->collaborator)
+        ->get('/oauth/device/authorize?user_code=BCDF-GHJK')
+        ->assertRedirect('/oauth/device')
+        ->assertSessionHasErrors('user_code');
+});
+
+test('the code page shows the approved state', function () {
+    $this->withSession(['status' => 'authorization-approved'])
+        ->get('/oauth/device')
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('auth/oauth-device')
+            ->where('status', 'authorization-approved'));
+});

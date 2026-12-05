@@ -13,6 +13,10 @@ use App\Http\Middleware\RejectPersonalAccessTokens;
 Route::get('version', fn () => response()->json(['version' => config('app.version', '2.0.0')]));
 
 // Envault CLI after `envault login`: OAuth tokens with the cli:read scope only.
+// Tells the CLI how to sign in. Public: it holds no secrets, only the CLI's
+// public client id and the device-flow endpoints.
+Route::get('v2/cli', [CliController::class, 'signIn'])->middleware('throttle:30,1');
+
 Route::prefix('v2')
     ->middleware(['auth:api', RejectPersonalAccessTokens::class, CheckToken::using(CliEnvironment::SCOPE), 'throttle:120,1'])
     ->group(function () {

@@ -19,6 +19,10 @@ type Props = {
   readsValues: boolean;
   /** It asks to read values but doesn't sign in on this computer, so it can't be approved. */
   valuesRefused: boolean;
+  /** Where approve and cancel post: /oauth/authorize, or /oauth/device/authorize for the device flow. */
+  action: string;
+  /** The device flow's code, shown so the person can check it matches their terminal. */
+  userCode: string | null;
   authToken: string;
   csrfToken: string;
 };
@@ -31,6 +35,9 @@ type Props = {
  * with a redirect to the client's callback on another origin, which an XHR
  * cannot follow. The authorization code is single-use, so both buttons
  * disable on either submit to stop a double-click from failing the handshake.
+ *
+ * The device flow (`envault login`) uses the same screen, posting to
+ * /oauth/device/authorize and showing the code to compare with the terminal.
  */
 export default function OauthAuthorize({
   client,
@@ -38,6 +45,8 @@ export default function OauthAuthorize({
   canReduceToReadOnly,
   readsValues,
   valuesRefused,
+  action,
+  userCode,
   authToken,
   csrfToken,
 }: Props) {
@@ -56,6 +65,17 @@ export default function OauthAuthorize({
       <Head title="Authorize access" />
 
       <Stack gap="lg">
+        {userCode && (
+          <div>
+            <Text size="sm" fw={600} mb={4}>
+              Check that your terminal shows this code:
+            </Text>
+            <Text ff="monospace" fz="xl" fw={700} style={{ letterSpacing: 2 }}>
+              {userCode.toUpperCase()}
+            </Text>
+          </div>
+        )}
+
         {scopes.length > 0 && (
           <div>
             <Text size="sm" fw={600} mb="xs">
@@ -71,15 +91,15 @@ export default function OauthAuthorize({
 
         {valuesRefused ? (
           <Alert color="red" title="This connection can't be approved">
-            It asks to read your variable values, which only the Envault CLI
-            signing in on your own computer can do. If you didn't start this,
-            cancel it.
+            It asks to read your variable values, which only the Envault CLI can
+            do. If you didn't start this, cancel it.
           </Alert>
         ) : readsValues ? (
           <Alert color="orange" title="This gives access to secret values">
             It can read the values of every variable in every app you can see,
             to sync them to the computer you're signing in from. Only approve
-            this if you just ran <code>envault login</code> yourself.
+            this if you just ran <code>envault login</code> yourself
+            {userCode ? " and the code matches" : ""}.
           </Alert>
         ) : (
           <Text size="sm" c="dimmed">
@@ -102,7 +122,7 @@ export default function OauthAuthorize({
         <Group grow>
           <form
             method="POST"
-            action="/oauth/authorize"
+            action={action}
             onSubmit={() => setSubmitting("cancel")}
           >
             <input type="hidden" name="_token" value={csrfToken} />
@@ -121,7 +141,7 @@ export default function OauthAuthorize({
 
           <form
             method="POST"
-            action="/oauth/authorize"
+            action={action}
             onSubmit={() => setSubmitting("approve")}
           >
             <input type="hidden" name="_token" value={csrfToken} />

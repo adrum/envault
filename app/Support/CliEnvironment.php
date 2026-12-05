@@ -20,11 +20,20 @@ class CliEnvironment
     public const ABILITY_PREFIX = 'environment:';
 
     /**
-     * The OAuth scope that lets the Envault CLI read variable values. Only
-     * clients that sign in through a loopback callback (the CLI on your
-     * machine) can be granted it; MCP connectors never are.
+     * The OAuth scope that lets the Envault CLI read variable values. Only the
+     * CLI can be granted it (see mayReadValues); MCP connectors never are.
      */
     public const SCOPE = 'cli:read';
+
+    /**
+     * Whether an OAuth client may be granted SCOPE: the Envault CLI's own
+     * device-flow client, or (for CLI 0.3 and 0.4, which sign in through a
+     * loopback callback) a client redirecting to the signing-in computer.
+     */
+    public static function mayReadValues(?string $clientId, ?string $redirectUri = null): bool
+    {
+        return CliOAuthClient::is($clientId) || self::isLoopbackRedirect($redirectUri);
+    }
 
     /**
      * Whether an OAuth redirect URI lands on the signing-in computer itself,

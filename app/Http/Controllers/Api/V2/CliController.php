@@ -8,6 +8,7 @@ use App\Models\Variable;
 use App\Models\Environment;
 use Illuminate\Http\Request;
 use App\Support\CliEnvironment;
+use App\Support\CliOAuthClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
@@ -20,6 +21,20 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class CliController extends Controller
 {
+    /**
+     * How the CLI signs in: its client id and the device-flow endpoints.
+     */
+    public function signIn(): JsonResponse
+    {
+        return response()->json([
+            'client_id' => CliOAuthClient::get()->getKey(),
+            'scope' => CliEnvironment::SCOPE,
+            'device_authorization_endpoint' => route('passport.device.code'),
+            'token_endpoint' => route('passport.token'),
+            'verification_uri' => route('passport.device'),
+        ]);
+    }
+
     public function user(Request $request): JsonResponse
     {
         /** @var User $user */

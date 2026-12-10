@@ -41,6 +41,13 @@ type Props = {
  * The device flow (`envault login`) uses the same screen, posting to
  * /oauth/device/authorize and showing the code to compare with the terminal.
  */
+/** Shows a device code as the CLI prints it: WDJBMJHT → WDJB-MJHT. */
+function formatUserCode(code: string): string {
+  const plain = code.replace(/-/g, "").toUpperCase();
+
+  return plain.length === 8 ? `${plain.slice(0, 4)}-${plain.slice(4)}` : plain;
+}
+
 export default function OauthAuthorize({
   client,
   scopes,
@@ -75,7 +82,7 @@ export default function OauthAuthorize({
               Check that your terminal shows this code:
             </Text>
             <Text ff="monospace" fz="xl" fw={700} style={{ letterSpacing: 2 }}>
-              {userCode.toUpperCase()}
+              {formatUserCode(userCode)}
             </Text>
           </div>
         )}

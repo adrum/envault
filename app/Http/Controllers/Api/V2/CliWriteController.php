@@ -94,7 +94,7 @@ class CliWriteController extends Controller
         $variable = $this->activeVariable($resolved, $key);
 
         if ($variable === null) {
-            abort_unless($validated['create'] ?? false, 404, "{$key} isn't in this environment. Pass create to add it.");
+            abort_unless($validated['create'] ?? false, 404, "{$key} isn't in this environment. To add it, pass create (`--create` in the CLI).");
             $this->authorize('createVariable', $model);
             $create->handle($resolved, $key, $value, $user);
 
@@ -135,7 +135,7 @@ class CliWriteController extends Controller
             abort_unless(
                 ($validated['create'] ?? false) || $this->activeVariable($resolved, $key) !== null,
                 404,
-                "{$key} isn't in this environment. Pass create to add it.",
+                "{$key} isn't in this environment. To add it, pass create (`--create` in the CLI).",
             );
 
             $generator = $secrets->generatorFor($resolved, $key);

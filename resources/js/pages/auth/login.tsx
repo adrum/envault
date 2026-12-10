@@ -1,10 +1,9 @@
 import { Form, Head } from "@inertiajs/react";
 
-import PasskeyButton from "@/components/passkey-button";
 import TextLink from "@/components/text-link";
 import { store } from "@/wayfinder/routes/login";
 import { Button, Checkbox, PasswordInput, TextInput } from "@mantine/core";
-import { SSOLinks } from "./sso-links";
+import { SignInOptions } from "./sso-links";
 
 interface LoginProps {
   status?: string;
@@ -28,6 +27,8 @@ export default function Login({
       >
         {({ processing, errors }) => (
           <>
+            <SignInOptions />
+
             <div className="grid gap-4">
               <div className="grid gap-2">
                 <TextInput
@@ -88,6 +89,7 @@ export default function Login({
 
               <Button
                 type="submit"
+                size="md"
                 className="mt-4 w-full"
                 tabIndex={4}
                 disabled={processing}
@@ -97,8 +99,6 @@ export default function Login({
                 Log in
               </Button>
             </div>
-
-            <PasskeyButton />
 
             {canRegister && (
               <div className="text-center text-sm text-muted-foreground">
@@ -112,8 +112,6 @@ export default function Login({
             <div className="text-center text-sm text-muted-foreground">
               <TextLink href="/login">Log in with email code instead</TextLink>
             </div>
-
-            <SSOLinks />
           </>
         )}
       </Form>

@@ -1,3 +1,5 @@
+import { faKey } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { usePage } from "@inertiajs/react";
 import { usePasskeyVerify } from "@laravel/passkeys/react";
 import { Button } from "@mantine/core";
@@ -20,10 +22,13 @@ export default function PasskeyButton() {
           <Button
             loading={isLoading}
             variant="outline"
+            size="md"
+            fullWidth
             type="button"
+            leftSection={<FontAwesomeIcon icon={faKey} />}
             onClick={() => verify()}
           >
-            Login Using Passkey
+            Sign in with passkey
           </Button>
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>

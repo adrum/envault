@@ -1,8 +1,7 @@
-import PasskeyButton from "@/components/passkey-button";
 import TextLink from "@/components/text-link";
 import { Form, Head, router, usePage } from "@inertiajs/react";
 import { Button, Text, TextInput } from "@mantine/core";
-import { SSOLinks } from "./sso-links";
+import { SignInOptions } from "./sso-links";
 
 interface EmailCodeProps {
   step: "email" | "code";
@@ -30,6 +29,8 @@ export default function EmailCode({
           >
             {({ processing, errors }) => (
               <>
+                <SignInOptions />
+
                 <div className="grid gap-6">
                   <div className="grid gap-2">
                     <TextInput
@@ -48,6 +49,7 @@ export default function EmailCode({
 
                   <Button
                     type="submit"
+                    size="md"
                     className="w-full"
                     disabled={processing}
                     loading={processing}
@@ -67,10 +69,6 @@ export default function EmailCode({
               </>
             )}
           </Form>
-
-          <PasskeyButton />
-
-          <SSOLinks />
         </>
       )}
 

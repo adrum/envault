@@ -1,7 +1,36 @@
+import AppLogoIcon from "@/components/app-logo-icon";
+import PasskeyButton from "@/components/passkey-button";
 import { useFormContext, usePage } from "@inertiajs/react";
+import { Button, Divider } from "@mantine/core";
 
 type LaravelPassportSso = false | { label: string; logo: string | null };
 type OidcSso = { name: string; label: string; logo: string | null };
+
+/**
+ * The default SSO logo (config/services.php and config/oidc.php). As an
+ * <img> it can only follow the system's dark mode, not Envault's, so it is
+ * drawn inline instead, like the header logo.
+ */
+const DEFAULT_LOGO = "/images/sso.svg";
+
+const SSOLogo = ({ logo }: { logo: string | null }) => {
+  if (!logo) {
+    return null;
+  }
+
+  if (logo === DEFAULT_LOGO || logo.endsWith(DEFAULT_LOGO)) {
+    return <AppLogoIcon className="h-5 w-5" aria-hidden="true" />;
+  }
+
+  return (
+    <img
+      src={logo}
+      alt=""
+      className="h-5 w-5 object-contain"
+      aria-hidden="true"
+    />
+  );
+};
 
 const SSOButton = ({
   href,
@@ -12,72 +41,73 @@ const SSOButton = ({
   label: string;
   logo: string | null;
 }) => (
-  <a
+  <Button
+    component="a"
     href={href}
-    className="flex w-full items-center justify-center gap-3 rounded-md border border-solid border-gray-300 bg-white px-3 py-1.5 text-[#24292F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#24292F] dark:bg-background"
+    variant="outline"
+    size="md"
+    fullWidth
+    leftSection={logo ? <SSOLogo logo={logo} /> : undefined}
   >
-    <span className="flex h-10 w-full items-center justify-center gap-2">
-      {logo && (
-        <img
-          src={logo}
-          alt=""
-          className="h-6 w-6 object-contain"
-          aria-hidden="true"
-        />
-      )}
-      <span className="mb-0.5 truncate text-sm leading-tight font-semibold text-foreground">
-        {label}
-      </span>
-    </span>
-  </a>
+    <span className="truncate">{label}</span>
+  </Button>
 );
 
-export const SSOLinks = () => {
+/**
+ * The ways to sign in other than the email form, shown above it: SSO, then
+ * passkeys, then a divider leading into the form. Renders nothing when
+ * neither is available.
+ */
+export const SignInOptions = () => {
   const form = useFormContext();
   const remember = form?.getData().remember ?? false;
-  const { features } = usePage<{
+  const { features, canUsePasskeys } = usePage<{
     features: { laravelPassportSso: LaravelPassportSso; oidcSso: OidcSso[] };
+    canUsePasskeys?: boolean;
   }>().props;
 
   const { laravelPassportSso, oidcSso = [] } = features;
+  const hasSso = Boolean(laravelPassportSso) || oidcSso.length > 0;
+  const hasPasskeys =
+    Boolean(canUsePasskeys) &&
+    typeof window !== "undefined" &&
+    "PublicKeyCredential" in window;
 
-  if (!laravelPassportSso && oidcSso.length === 0) {
+  if (!hasSso && !hasPasskeys) {
     return null;
   }
 
   const rememberParam = `?remember=${remember ? "1" : "0"}`;
 
   return (
-    <div>
-      <div className="relative mt-0">
-        <div className="absolute inset-0 flex items-center" aria-hidden="true">
-          <div className="w-full border-t border-gray-200" />
-        </div>
-        <div className="relative flex justify-center text-sm leading-6 font-medium">
-          <span className="bg-background px-6 text-gray-900 dark:text-white">
-            Or continue with
-          </span>
-        </div>
-      </div>
+    <div className="grid gap-6">
+      {laravelPassportSso && (
+        <SSOButton
+          href={`/login/laravelpassport${rememberParam}`}
+          label={laravelPassportSso.label}
+          logo={laravelPassportSso.logo}
+        />
+      )}
 
-      <div className="mt-6 grid grid-cols-1 gap-4">
-        {laravelPassportSso && (
-          <SSOButton
-            href={`/login/laravelpassport${rememberParam}`}
-            label={laravelPassportSso.label}
-            logo={laravelPassportSso.logo}
-          />
-        )}
+      {oidcSso.map((connection) => (
+        <SSOButton
+          key={connection.name}
+          href={`/login/oidc/${connection.name}${rememberParam}`}
+          label={connection.label}
+          logo={connection.logo}
+        />
+      ))}
 
-        {oidcSso.map((connection) => (
-          <SSOButton
-            key={connection.name}
-            href={`/login/oidc/${connection.name}${rememberParam}`}
-            label={connection.label}
-            logo={connection.logo}
-          />
-        ))}
-      </div>
+      <PasskeyButton />
+
+      <Divider
+        label="Or continue with email"
+        labelPosition="center"
+        my="xs"
+        styles={{
+          label: { textTransform: "uppercase", letterSpacing: "0.02em" },
+        }}
+      />
     </div>
   );
 };

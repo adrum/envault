@@ -8,11 +8,13 @@ use App\Http\Controllers\Api\V2\CliController;
 use App\Http\Controllers\Api\SetupAppController;
 use Laravel\Passport\Http\Middleware\CheckToken;
 use App\Http\Controllers\Api\UpdateAppController;
+use App\Http\Controllers\Api\V2\CliWriteController;
 use App\Http\Middleware\RejectPersonalAccessTokens;
 
 Route::get('version', fn () => response()->json(['version' => config('app.version', '2.0.0')]));
 
-// Envault CLI after `envault login`: OAuth tokens with the cli:read scope only.
+// Envault CLI after `envault login`: OAuth tokens from the CLI's own client,
+// always with cli:read and, if the person allowed it, cli:write.
 // Tells the CLI how to sign in. Public: it holds no secrets, only the CLI's
 // public client id and the device-flow endpoints.
 Route::get('v2/cli', [CliController::class, 'signIn'])->middleware('throttle:30,1');
@@ -23,6 +25,17 @@ Route::prefix('v2')
         Route::get('user', [CliController::class, 'user']);
         Route::get('apps', [CliController::class, 'apps']);
         Route::get('apps/{app}/environments/{environment}/variables', [CliController::class, 'variables']);
+        Route::get('apps/{app}/environments/{environment}/keys', [CliController::class, 'keys']);
+        Route::get('environment-types', [CliController::class, 'environmentTypes']);
+
+        // Changes need cli:write, which the person opts into when approving the sign-in.
+        Route::middleware(CheckToken::using(CliEnvironment::WRITE_SCOPE))->group(function () {
+            Route::post('apps/{app}/environments', [CliWriteController::class, 'createEnvironment']);
+            Route::put('apps/{app}/environments/{environment}/variables/{key}', [CliWriteController::class, 'set']);
+            Route::post('apps/{app}/environments/{environment}/generate', [CliWriteController::class, 'generate']);
+            Route::post('apps/{app}/environments/{environment}/import', [CliWriteController::class, 'import']);
+            Route::post('apps/{app}/environments/{environment}/push', [CliWriteController::class, 'push']);
+        });
     });
 
 Route::prefix('v1')->group(function () {

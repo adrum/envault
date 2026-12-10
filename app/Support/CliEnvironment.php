@@ -26,6 +26,17 @@ class CliEnvironment
     public const SCOPE = 'cli:read';
 
     /**
+     * The OAuth scope that lets the Envault CLI create environments and
+     * variables and save values, within what the person may do in the web app.
+     * The CLI always asks for it; the person grants it by ticking "Allow
+     * changes" on the approval screen, which is off by default.
+     */
+    public const WRITE_SCOPE = 'cli:write';
+
+    /** Every scope only the Envault CLI's own client may be granted. */
+    public const SCOPES = [self::SCOPE, self::WRITE_SCOPE];
+
+    /**
      * Whether an OAuth client may be granted SCOPE: only the Envault CLI's own
      * device-flow client. Clients that register through MCP's dynamic
      * registration never can, whatever they redirect to.
@@ -33,6 +44,16 @@ class CliEnvironment
     public static function mayReadValues(?string $clientId): bool
     {
         return CliOAuthClient::is($clientId);
+    }
+
+    /**
+     * Finds an app by id or slug, or fails with a 404.
+     */
+    public static function app(string $app): App
+    {
+        return App::query()
+            ->where(fn ($query) => is_numeric($app) ? $query->whereKey((int) $app)->orWhere('slug', $app) : $query->where('slug', $app))
+            ->firstOrFail();
     }
 
     public static function ability(Environment $environment): string
@@ -71,10 +92,16 @@ class CliEnvironment
     }
 
     /**
-     * @return array{id: int, label: string, slug: string}
+     * @return array{id: int, label: string, slug: string, type: string|null, is_local: bool}
      */
     public static function describe(Environment $environment): array
     {
-        return ['id' => $environment->id, 'label' => $environment->label, 'slug' => $environment->slug];
+        return [
+            'id' => $environment->id,
+            'label' => $environment->label,
+            'slug' => $environment->slug,
+            'type' => $environment->environmentType?->name,
+            'is_local' => (bool) $environment->environmentType?->is_local,
+        ];
     }
 }

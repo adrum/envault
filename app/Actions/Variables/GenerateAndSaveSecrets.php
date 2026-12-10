@@ -40,6 +40,21 @@ class GenerateAndSaveSecrets
     /**
      * @return list<array{key: string, variable_id: int, created: bool, public_value: string|null}>
      */
+    /**
+     * The generator for each of the environment's variables, worked out from
+     * one read of its values, so listing many keys stays cheap.
+     *
+     * @return array<string, SecretGenerator|null>
+     */
+    public function generators(Environment $environment): array
+    {
+        $values = $this->currentValues($environment);
+
+        return collect($values)
+            ->mapWithKeys(fn (string $value, string $key): array => [$key => $this->generators->for($key, $values)])
+            ->all();
+    }
+
     public function handle(Environment $environment, string $key, User $user): array
     {
         $generator = $this->generatorFor($environment, $key);

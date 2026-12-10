@@ -29,7 +29,7 @@ class ApproveMcpAuthorizationController extends ApproveAuthorizationController
         $authRequest = $this->getAuthRequestFromSession($request);
 
         $requestsValues = collect($authRequest->getScopes())
-            ->contains(fn ($scope): bool => $scope->getIdentifier() === CliEnvironment::SCOPE);
+            ->contains(fn ($scope): bool => in_array($scope->getIdentifier(), CliEnvironment::SCOPES, true));
 
         // Reading values is for the Envault CLI's own client only, which signs
         // in with the device flow, never through this one, whatever a client

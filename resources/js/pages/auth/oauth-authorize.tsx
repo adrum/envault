@@ -21,6 +21,8 @@ type Props = {
   valuesRefused: boolean;
   /** Where approve and cancel post: /oauth/authorize, or /oauth/device/authorize for the device flow. */
   action: string;
+  /** The CLI asks for write access, offered as an opt-in checkbox. */
+  canAllowWrites: boolean;
   /** The device flow's code, shown so the person can check it matches their terminal. */
   userCode: string | null;
   authToken: string;
@@ -46,6 +48,7 @@ export default function OauthAuthorize({
   readsValues,
   valuesRefused,
   action,
+  canAllowWrites,
   userCode,
   authToken,
   csrfToken,
@@ -54,6 +57,7 @@ export default function OauthAuthorize({
     null,
   );
   const [readOnly, setReadOnly] = useState(false);
+  const [allowWrites, setAllowWrites] = useState(false);
 
   setLayoutProps({
     title: `Connect ${client.name}`,
@@ -109,6 +113,16 @@ export default function OauthAuthorize({
           </Text>
         )}
 
+        {canAllowWrites && !valuesRefused && (
+          <Checkbox
+            checked={allowWrites}
+            onChange={(event) => setAllowWrites(event.currentTarget.checked)}
+            disabled={submitting !== null}
+            label="Also allow changes"
+            description="Create environments and variables and save new values in apps you can edit. Leave this off unless you need it, especially for AI agents."
+          />
+        )}
+
         {canReduceToReadOnly && (
           <Checkbox
             checked={readOnly}
@@ -148,6 +162,9 @@ export default function OauthAuthorize({
             <input type="hidden" name="auth_token" value={authToken} />
             {readOnly && (
               <input type="hidden" name="reduce_to_read_only" value="1" />
+            )}
+            {allowWrites && (
+              <input type="hidden" name="allow_writes" value="1" />
             )}
             <Button
               type="submit"

@@ -124,6 +124,7 @@ class AppServiceProvider extends ServiceProvider
             McpTokenScope::READ => 'Look up apps, variable keys and rotation flags',
             McpTokenScope::WRITE => 'Flag secrets for rotation',
             CliEnvironment::SCOPE => 'Read the variable values of every app you can see, to sync them to this computer',
+            CliEnvironment::WRITE_SCOPE => 'Create environments and variables, and save new values, in apps you can edit',
         ]);
 
         // Passport ships no consent screen; without one /oauth/authorize fails at
@@ -138,12 +139,13 @@ class AppServiceProvider extends ServiceProvider
                     ->values()
                     ->all(),
                 'canReduceToReadOnly' => $requestedScopeIds->intersect([Registrar::OAUTH_SCOPE, McpTokenScope::WRITE])->isNotEmpty()
-                    && !$requestedScopeIds->contains(CliEnvironment::SCOPE),
-                'readsValues' => $requestedScopeIds->contains(CliEnvironment::SCOPE),
-                'valuesRefused' => $requestedScopeIds->contains(CliEnvironment::SCOPE)
+                    && $requestedScopeIds->intersect(CliEnvironment::SCOPES)->isEmpty(),
+                'readsValues' => $requestedScopeIds->intersect(CliEnvironment::SCOPES)->isNotEmpty(),
+                'valuesRefused' => $requestedScopeIds->intersect(CliEnvironment::SCOPES)->isNotEmpty()
                     && !CliEnvironment::mayReadValues($parameters['client']->getKey()),
                 'action' => '/oauth/authorize',
                 'userCode' => null,
+                'canAllowWrites' => false,
                 'authToken' => $parameters['authToken'],
                 'csrfToken' => csrf_token(),
             ])->toResponse(request());
@@ -157,11 +159,14 @@ class AppServiceProvider extends ServiceProvider
         ])->toResponse(request()));
 
         Passport::deviceAuthorizationView(function (array $parameters) {
-            $readsValues = collect($parameters['scopes'])->contains(fn ($scope): bool => $scope->id === CliEnvironment::SCOPE);
+            $readsValues = collect($parameters['scopes'])->contains(fn ($scope): bool => in_array($scope->id, CliEnvironment::SCOPES, true));
 
             return inertia('auth/oauth-authorize', [
                 'client' => ['name' => $parameters['client']->name],
+                // Write access is offered as an opt-in checkbox, not listed as granted.
+                'canAllowWrites' => collect($parameters['scopes'])->contains(fn ($scope): bool => $scope->id === CliEnvironment::WRITE_SCOPE),
                 'scopes' => collect($parameters['scopes'])
+                    ->reject(fn ($scope): bool => $scope->id === CliEnvironment::WRITE_SCOPE)
                     ->map(fn ($scope): array => ['id' => $scope->id, 'description' => $scope->description])
                     ->values()
                     ->all(),

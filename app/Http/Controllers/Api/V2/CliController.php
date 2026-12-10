@@ -7,12 +7,14 @@ use App\Models\User;
 use App\Models\Variable;
 use App\Models\Environment;
 use Illuminate\Http\Request;
+use App\Models\EnvironmentType;
 use App\Support\CliEnvironment;
 use App\Support\CliOAuthClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\Eloquent\Builder;
+use App\Actions\Variables\GenerateAndSaveSecrets;
 
 /**
  * The API behind `envault login`: the CLI signs in through OAuth and reads
@@ -43,6 +45,59 @@ class CliController extends Controller
         return response()->json([
             'name' => $user->name,
             'email' => $user->email,
+            'can_write' => $user->tokenCan(CliEnvironment::WRITE_SCOPE),
+        ]);
+    }
+
+    /**
+     * The environment types an environment can be created with.
+     */
+    public function environmentTypes(): JsonResponse
+    {
+        return response()->json([
+            'environment_types' => EnvironmentType::query()->orderBy('sort_order')->get()->map(fn (EnvironmentType $type): array => [
+                'id' => $type->id,
+                'name' => $type->name,
+                'is_local' => (bool) $type->is_local,
+                'per_app_limit' => $type->per_app_limit,
+            ]),
+        ]);
+    }
+
+    /**
+     * One environment's variables without their values: what an agent needs
+     * to see what's there, what's flagged for rotation and what Envault can
+     * generate, without reading a secret.
+     */
+    public function keys(Request $request, GenerateAndSaveSecrets $secrets, string $app, string $environment): JsonResponse
+    {
+        [$model, $resolved] = $this->target($request, $app, $environment);
+
+        $generators = $secrets->generators($resolved);
+
+        $variables = $resolved->variables()
+            ->where('key', '!=', '')
+            ->with(['openRotationRequest', 'versions' => fn ($query) => $query->latest('id')->limit(1)])
+            ->orderBy('sort_order')
+            ->get()
+            ->map(function (Variable $variable) use ($generators): array {
+                $generator = $generators[$variable->key] ?? null;
+                $latest = $variable->versions->first();
+
+                return [
+                    'key' => $variable->key,
+                    'commented' => (bool) $variable->is_commented,
+                    'empty' => $latest === null || (string) $latest->value === '',
+                    'needs_rotation' => $variable->openRotationRequest !== null,
+                    'generator' => $generator?->canGenerate() ? ['id' => $generator->id, 'label' => $generator->label] : null,
+                    'updated_at' => $latest?->created_at?->toIso8601String(),
+                ];
+            });
+
+        return response()->json([
+            'app' => ['id' => $model->id, 'name' => $model->name, 'slug' => $model->slug],
+            'environment' => CliEnvironment::describe($resolved),
+            'variables' => $variables,
         ]);
     }
 
@@ -72,14 +127,7 @@ class CliController extends Controller
      */
     public function variables(Request $request, string $app, string $environment): JsonResponse
     {
-        $model = App::query()
-            ->where(fn (Builder $query) => is_numeric($app) ? $query->whereKey((int) $app)->orWhere('slug', $app) : $query->where('slug', $app))
-            ->firstOrFail();
-
-        $this->authorize('view', $model);
-
-        $resolved = CliEnvironment::resolve($model, $request->user(), $environment);
-        abort_if($resolved === null, 404, 'That environment does not belong to this app.');
+        [$model, $resolved] = $this->target($request, $app, $environment);
 
         $variables = $resolved->variables()
             ->where('is_commented', false)
@@ -96,5 +144,23 @@ class CliController extends Controller
             'environment' => CliEnvironment::describe($resolved),
             'variables' => $variables,
         ]);
+    }
+
+    /**
+     * The app (by id or slug) and one of its environments (by id or slug),
+     * after checking the person can see the app.
+     *
+     * @return array{0: App, 1: Environment}
+     */
+    private function target(Request $request, string $app, string $environment): array
+    {
+        $model = CliEnvironment::app($app);
+
+        $this->authorize('view', $model);
+
+        $resolved = CliEnvironment::resolve($model, $request->user(), $environment);
+        abort_if($resolved === null, 404, 'That environment does not belong to this app.');
+
+        return [$model, $resolved];
     }
 }

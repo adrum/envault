@@ -33,8 +33,15 @@ class CliEnvironment
      */
     public const WRITE_SCOPE = 'cli:write';
 
+    /**
+     * The OAuth scope that lets the Envault CLI propose changes: they queue
+     * as a proposal that someone approves in the web app. The level for AI
+     * agents, chosen on the approval screen.
+     */
+    public const PROPOSE_SCOPE = 'cli:propose';
+
     /** Every scope only the Envault CLI's own client may be granted. */
-    public const SCOPES = [self::SCOPE, self::WRITE_SCOPE];
+    public const SCOPES = [self::SCOPE, self::PROPOSE_SCOPE, self::WRITE_SCOPE];
 
     /**
      * Whether an OAuth client may be granted SCOPE: only the Envault CLI's own

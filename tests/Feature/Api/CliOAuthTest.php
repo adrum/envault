@@ -138,7 +138,7 @@ function cliDeviceToken(string $clientId, string $deviceCode): Illuminate\Testin
 test('the CLI learns how to sign in without a token', function () {
     $first = $this->getJson('/api/v2/cli')
         ->assertOk()
-        ->assertJsonPath('scope', 'cli:read')
+        ->assertJsonPath('scope', 'cli:read cli:propose cli:write')
         ->assertJsonPath('device_authorization_endpoint', url('/oauth/device/code'))
         ->assertJsonPath('verification_uri', url('/oauth/device'))
         ->json('client_id');

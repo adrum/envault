@@ -7,12 +7,15 @@ use App\Models\User;
 use App\Models\LogEntry;
 use App\Models\Variable;
 use App\Models\Environment;
+use App\Models\ProposalItem;
 use Illuminate\Http\Request;
 use App\Models\EnvironmentType;
 use App\Support\CliEnvironment;
+use App\Support\CliOAuthClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
+use App\Actions\Proposals\QueueChange;
 use App\Support\Webhooks\WebhookEvents;
 use App\Actions\Variables\CreateVariable;
 use App\Support\Rotation\SecretFingerprint;
@@ -98,12 +101,22 @@ class CliWriteController extends Controller
         if ($variable === null) {
             abort_unless($validated['create'] ?? false, 404, "{$key} isn't in this environment. To add it, pass create (`--create` in the CLI).");
             $this->authorize('createVariable', $model);
+
+            if ($this->queues($request, $resolved)) {
+                return $this->queued([$this->queue($request, $resolved, ProposalItem::CREATE, $key, $value)], ['key' => $key, 'created' => false]);
+            }
+
             $create->handle($resolved, $key, $value, $user);
 
             return response()->json(['key' => $key, 'created' => true], 201);
         }
 
         $this->authorize('update', $variable);
+
+        if ($this->queues($request, $resolved)) {
+            return $this->queued([$this->queue($request, $resolved, ProposalItem::SET, $key, $value)], ['key' => $key, 'created' => false]);
+        }
+
         $save->handle($variable, $value, $user);
         $this->dispatchUpdated($model, $resolved, $user, $variable);
 
@@ -195,6 +208,8 @@ class CliWriteController extends Controller
         /** @var User $user */
         $user = $request->user();
         $saved = [];
+        $queued = [];
+        $queues = $this->queues($request, $resolved);
 
         foreach (array_unique($validated['keys']) as $key) {
             if (collect($saved)->contains('key', $key)) {
@@ -210,6 +225,12 @@ class CliWriteController extends Controller
             $generator = $secrets->generatorFor($resolved, $key);
             abort_unless($generator !== null && $generator->canGenerate(), 422, "Envault can't generate a value for {$key}.");
 
+            if ($queues) {
+                $queued[] = $this->queue($request, $resolved, ProposalItem::GENERATE, $key);
+
+                continue;
+            }
+
             foreach ($secrets->handle($resolved, $key, $user) as $result) {
                 $saved[] = [
                     'key' => $result['key'],
@@ -218,6 +239,10 @@ class CliWriteController extends Controller
                     'public_value' => $result['public_value'],
                 ];
             }
+        }
+
+        if ($queues) {
+            return $this->queued($queued, ['saved' => []]);
         }
 
         return response()->json(['saved' => $saved]);
@@ -247,8 +272,10 @@ class CliWriteController extends Controller
 
         $created = [];
         $generated = [];
+        $queued = [];
+        $queues = $this->queues($request, $resolved);
 
-        DB::transaction(function () use ($missing, $validated, $secrets, $resolved, $user, $create, &$created, &$generated): void {
+        DB::transaction(function () use ($request, $queues, $missing, $validated, $secrets, $resolved, $user, $create, &$created, &$generated, &$queued): void {
             foreach ($missing as $key => $value) {
                 $key = (string) $key;
 
@@ -257,6 +284,14 @@ class CliWriteController extends Controller
                 }
 
                 $generator = ($validated['generate'] ?? false) ? $secrets->generatorFor($resolved, $key) : null;
+
+                if ($queues) {
+                    $generates = $generator !== null && $generator->canGenerate();
+                    $queued[] = $this->queue($request, $resolved, $generates ? ProposalItem::GENERATE : ProposalItem::CREATE, $key, $generates ? null : (string) $value);
+                    $generates ? $generated[] = $key : $created[] = $key;
+
+                    continue;
+                }
 
                 if ($generator !== null && $generator->canGenerate()) {
                     foreach ($secrets->handle($resolved, $key, $user) as $result) {
@@ -271,11 +306,13 @@ class CliWriteController extends Controller
             }
         });
 
-        return response()->json([
+        $result = [
             'created' => $created,
             'generated' => $generated,
             'skipped' => array_values(array_intersect(array_keys($validated['variables']), $existing)),
-        ]);
+        ];
+
+        return $queues && $queued !== [] ? $this->queued($queued, $result) : response()->json($result);
     }
 
     /**
@@ -304,8 +341,10 @@ class CliWriteController extends Controller
         $variables = $resolved->variables()->where('is_commented', false)->get()->keyBy('key');
         $updated = [];
         $created = [];
+        $queued = [];
+        $queues = $this->queues($request, $resolved);
 
-        DB::transaction(function () use ($validated, $variables, $model, $resolved, $user, $save, $create, &$updated, &$created): void {
+        DB::transaction(function () use ($request, $queues, $validated, $variables, $model, $resolved, $user, $save, $create, &$updated, &$created, &$queued): void {
             foreach ($validated['variables'] as $key => $value) {
                 $key = (string) $key;
                 $value = (string) $value;
@@ -314,7 +353,9 @@ class CliWriteController extends Controller
 
                 if ($variable === null) {
                     $this->authorize('createVariable', $model);
-                    $create->handle($resolved, $key, $value, $user);
+                    $queues
+                        ? $queued[] = $this->queue($request, $resolved, ProposalItem::CREATE, $key, $value)
+                        : $create->handle($resolved, $key, $value, $user);
                     $created[] = $key;
 
                     continue;
@@ -325,13 +366,63 @@ class CliWriteController extends Controller
                 }
 
                 $this->authorize('update', $variable);
-                $save->handle($variable, $value, $user);
-                $this->dispatchUpdated($model, $resolved, $user, $variable);
+
+                if ($queues) {
+                    $queued[] = $this->queue($request, $resolved, ProposalItem::SET, $key, $value);
+                } else {
+                    $save->handle($variable, $value, $user);
+                    $this->dispatchUpdated($model, $resolved, $user, $variable);
+                }
                 $updated[] = $key;
             }
         });
 
-        return response()->json(['updated' => $updated, 'created' => $created]);
+        $result = ['updated' => $updated, 'created' => $created];
+
+        return $queues && $queued !== [] ? $this->queued($queued, $result) : response()->json($result);
+    }
+
+    /**
+     * Whether changes from this login go into a proposal for approval in the
+     * web app instead of applying: always for a login approved to propose
+     * changes, and for any login when the environment's type needs approval.
+     */
+    private function queues(Request $request, Environment $environment): bool
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return !$user->tokenCan(CliEnvironment::WRITE_SCOPE) || (bool) $environment->environmentType?->requires_approval;
+    }
+
+    private function queue(Request $request, Environment $environment, string $action, string $key, ?string $value = null): ProposalItem
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return app(QueueChange::class)->handle($environment, $user, 'cli', CliOAuthClient::NAME, $action, $key, $value);
+    }
+
+    /**
+     * The answer when changes were queued instead of applied: which proposal
+     * they joined and where to review it.
+     *
+     * @param  list<ProposalItem>  $items
+     * @param  array<string, mixed>  $result
+     */
+    private function queued(array $items, array $result): JsonResponse
+    {
+        $proposal = $items[0]->proposal;
+
+        return response()->json([
+            ...$result,
+            'queued' => true,
+            'proposal' => [
+                'id' => $proposal->id,
+                'changes' => $proposal->items()->where('status', ProposalItem::PENDING)->count(),
+                'url' => route('proposals.index', ['proposal' => $proposal->id]),
+            ],
+        ], 202);
     }
 
     /**

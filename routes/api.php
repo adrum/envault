@@ -10,6 +10,7 @@ use Laravel\Passport\Http\Middleware\CheckToken;
 use App\Http\Controllers\Api\UpdateAppController;
 use App\Http\Controllers\Api\V2\CliWriteController;
 use App\Http\Middleware\RejectPersonalAccessTokens;
+use Laravel\Passport\Http\Middleware\CheckTokenForAnyScope;
 
 Route::get('version', fn () => response()->json(['version' => config('app.version', '2.0.0')]));
 
@@ -27,9 +28,12 @@ Route::prefix('v2')
         Route::get('apps/{app}/environments/{environment}/variables', [CliController::class, 'variables']);
         Route::get('apps/{app}/environments/{environment}/keys', [CliController::class, 'keys']);
         Route::get('environment-types', [CliController::class, 'environmentTypes']);
+        Route::get('proposals', [CliController::class, 'proposals']);
+        Route::get('proposals/{proposal}', [CliController::class, 'proposal']);
 
-        // Changes need cli:write, which the person opts into when approving the sign-in.
-        Route::middleware(CheckToken::using(CliEnvironment::WRITE_SCOPE))->group(function () {
+        // Changes need cli:write (applied directly) or cli:propose (queued for
+        // approval in the web app), chosen when the person approves the sign-in.
+        Route::middleware(CheckTokenForAnyScope::using(CliEnvironment::WRITE_SCOPE, CliEnvironment::PROPOSE_SCOPE))->group(function () {
             Route::post('apps/{app}/environments', [CliWriteController::class, 'createEnvironment']);
             Route::put('apps/{app}/environments/{environment}/variables/{key}', [CliWriteController::class, 'set']);
             Route::post('apps/{app}/environments/{environment}/variables/{key}/test', [CliWriteController::class, 'test']);

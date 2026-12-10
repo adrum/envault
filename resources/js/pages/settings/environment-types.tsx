@@ -47,6 +47,7 @@ type EnvironmentTypeData = {
   color: string;
   per_app_limit: number | null;
   is_local: boolean;
+  requires_approval: boolean;
   sort_order: number;
 };
 
@@ -157,6 +158,11 @@ function SortableTypeRow({
               Local
             </Badge>
           )}
+          {type.requires_approval && (
+            <Badge size="xs" variant="outline" color="gray">
+              Needs approval
+            </Badge>
+          )}
         </div>
         <Group gap={4}>
           <ActionIcon variant="subtle" size="sm" onClick={() => onEdit(type)}>
@@ -199,6 +205,7 @@ export default function EnvironmentTypes({
   const [editColor, setEditColor] = useState("");
   const [editLimit, setEditLimit] = useState<number | "">("");
   const [editIsLocal, setEditIsLocal] = useState(false);
+  const [editRequiresApproval, setEditRequiresApproval] = useState(false);
   const [deleteType, setDeleteType] = useState<EnvironmentTypeData | null>(
     null,
   );
@@ -260,6 +267,7 @@ export default function EnvironmentTypes({
         color: editColor,
         per_app_limit: editLimit || null,
         is_local: editIsLocal,
+        requires_approval: editRequiresApproval,
       },
       {
         onSuccess: () => {
@@ -290,6 +298,7 @@ export default function EnvironmentTypes({
     setEditColor(type.color);
     setEditLimit(type.per_app_limit ?? "");
     setEditIsLocal(type.is_local);
+    setEditRequiresApproval(type.requires_approval);
     setEditType(type);
   };
 
@@ -392,6 +401,12 @@ export default function EnvironmentTypes({
             description="Developers can send their local .env up to environments of this type with envault push."
             checked={editIsLocal}
             onChange={(e) => setEditIsLocal(e.currentTarget.checked)}
+          />
+          <Switch
+            label="Changes need approval"
+            description="Changes from the CLI and MCP clients to environments of this type wait on the Proposals page, even from logins allowed to make changes directly."
+            checked={editRequiresApproval}
+            onChange={(e) => setEditRequiresApproval(e.currentTarget.checked)}
           />
           <Group justify="flex-end">
             <Button variant="outline" onClick={() => setEditType(null)}>

@@ -17,6 +17,7 @@ class EnvironmentType extends Model
     {
         return [
             'is_local' => 'boolean',
+            'requires_approval' => 'boolean',
         ];
     }
 

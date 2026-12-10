@@ -7,6 +7,7 @@ use App\Http\Controllers\LogController;
 use App\Http\Middleware\RedirectIfSetup;
 use App\Http\Controllers\SetupController;
 use App\Http\Middleware\RedirectIfNotSetup;
+use App\Http\Controllers\ProposalController;
 use App\Http\Controllers\VariableController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\RotationRequestController;
@@ -78,6 +79,12 @@ Route::middleware(RedirectIfNotSetup::class)->group(function () {
         Route::post('apps/{app}/rotation', [RotationRequestController::class, 'storeForApp'])->name('rotations.store-app');
         Route::post('rotation-requests/{rotationRequest}/rotate', [RotationRequestController::class, 'rotate'])->name('rotations.rotate');
         Route::post('rotation-requests/{rotationRequest}/dismiss', [RotationRequestController::class, 'dismiss'])->name('rotations.dismiss');
+
+        // Proposals: changes from the CLI and MCP waiting for approval
+        Route::get('proposals', [ProposalController::class, 'index'])->name('proposals.index');
+        Route::get('proposals/{proposal}/items/{item}/values', [ProposalController::class, 'values'])->name('proposals.values');
+        Route::post('proposals/{proposal}/approve', [ProposalController::class, 'approve'])->name('proposals.approve');
+        Route::post('proposals/{proposal}/reject', [ProposalController::class, 'reject'])->name('proposals.reject');
 
         // Users (admin)
         Route::get('users', [UserManagementController::class, 'index'])->name('users.index');

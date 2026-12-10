@@ -34,11 +34,11 @@ function latestValue(string $key): ?string
  * Signs in with the device flow as `envault login` does, asking for both CLI
  * scopes, and approves with or without "Allow changes".
  */
-function cliLogin(User $user, bool $allowWrites): string
+function cliLogin(User $user, bool|string $allowWrites): string
 {
     auth()->shouldUse('web');
     $clientId = test()->getJson('/api/v2/cli')->json('client_id');
-    $device = test()->postJson('/oauth/device/code', ['client_id' => $clientId, 'scope' => 'cli:read cli:write'])->json();
+    $device = test()->postJson('/oauth/device/code', ['client_id' => $clientId, 'scope' => 'cli:read cli:propose cli:write'])->json();
 
     test()->actingAs($user)
         ->get('/oauth/device/authorize?user_code=' . $device['user_code'])
@@ -48,7 +48,8 @@ function cliLogin(User $user, bool $allowWrites): string
 
     test()->actingAs($user)->post('/oauth/device/authorize', array_filter([
         'auth_token' => session('authToken'),
-        'allow_writes' => $allowWrites ? '1' : null,
+        'allow_writes' => $allowWrites === true ? '1' : null,
+        'write_access' => is_string($allowWrites) ? $allowWrites : null,
     ]));
 
     test()->travel(6)->seconds();
@@ -76,6 +77,17 @@ test('write access is off unless "Allow changes" is ticked', function () {
     $this->withToken($writable)->putJson(cliEnvironmentUrl('/variables/DB_PASSWORD'), ['value' => 'new'])->assertOk();
 
     expect(latestValue('DB_PASSWORD'))->toBe('new');
+});
+
+test('the approval screen can grant proposing changes only', function () {
+    $token = cliLogin($this->owner, 'propose');
+
+    $this->withToken($token)->getJson('/api/v2/user')->assertJsonPath('write_access', 'propose');
+    $this->withToken($token)->putJson(cliEnvironmentUrl('/variables/DB_PASSWORD'), ['value' => 'new'])
+        ->assertAccepted()
+        ->assertJsonPath('queued', true);
+
+    expect(latestValue('DB_PASSWORD'))->toBe('old-secret');
 });
 
 test('clients registered through MCP can never be given write access', function () {

@@ -5,6 +5,7 @@ import {
   faBoxesStacked,
   faClipboardList,
   faRotate,
+  faCodePullRequest,
   faUserCircle,
   faUsers,
 } from "@fortawesome/free-solid-svg-icons";
@@ -72,6 +73,7 @@ export default function AppFancyLayout({
   const navItems: NavItem[] = [
     { label: "Apps", href: "/apps", icon: faBoxesStacked },
     { label: "Rotations", href: "/rotations", icon: faRotate },
+    { label: "Proposals", href: "/proposals", icon: faCodePullRequest },
     ...(can.administrate
       ? [
           { label: "Audit Log", href: "/log", icon: faClipboardList },

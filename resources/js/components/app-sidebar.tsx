@@ -5,6 +5,7 @@ import {
   faBoxesStacked,
   faClipboardList,
   faRotate,
+  faCodePullRequest,
   faUsers,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
@@ -52,6 +53,11 @@ export function AppSidebar({
       title: "Rotations",
       href: "/rotations",
       icon: faRotate,
+    },
+    {
+      title: "Proposals",
+      href: "/proposals",
+      icon: faCodePullRequest,
     },
     ...(can.administrate
       ? [

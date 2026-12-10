@@ -5,6 +5,7 @@ import {
   Checkbox,
   Group,
   List,
+  Radio,
   Stack,
   Text,
 } from "@mantine/core";
@@ -41,6 +42,8 @@ type Props = {
  * The device flow (`envault login`) uses the same screen, posting to
  * /oauth/device/authorize and showing the code to compare with the terminal.
  */
+type WriteAccess = "read" | "propose" | "direct";
+
 /** Shows a device code as the CLI prints it: WDJBMJHT → WDJB-MJHT. */
 function formatUserCode(code: string): string {
   const plain = code.replace(/-/g, "").toUpperCase();
@@ -64,7 +67,7 @@ export default function OauthAuthorize({
     null,
   );
   const [readOnly, setReadOnly] = useState(false);
-  const [allowWrites, setAllowWrites] = useState(false);
+  const [writeAccess, setWriteAccess] = useState<WriteAccess>("read");
 
   setLayoutProps({
     title: `Connect ${client.name}`,
@@ -121,13 +124,33 @@ export default function OauthAuthorize({
         )}
 
         {canAllowWrites && !valuesRefused && (
-          <Checkbox
-            checked={allowWrites}
-            onChange={(event) => setAllowWrites(event.currentTarget.checked)}
-            disabled={submitting !== null}
-            label="Also allow changes"
-            description="Create environments and variables and save new values in apps you can edit. Leave this off unless you need it, especially for AI agents."
-          />
+          <Radio.Group
+            value={writeAccess}
+            onChange={(value) => setWriteAccess(value as WriteAccess)}
+            label="Changes"
+            description="What this login may change in apps you can edit."
+          >
+            <Stack gap="xs" mt="xs">
+              <Radio
+                value="read"
+                label="Read only"
+                description="It can't change anything."
+                disabled={submitting !== null}
+              />
+              <Radio
+                value="propose"
+                label="Propose changes"
+                description="Changes wait on the Proposals page until someone approves them. Best for AI agents."
+                disabled={submitting !== null}
+              />
+              <Radio
+                value="direct"
+                label="Make changes directly"
+                description="Changes apply at once, except in environments that need approval."
+                disabled={submitting !== null}
+              />
+            </Stack>
+          </Radio.Group>
         )}
 
         {canReduceToReadOnly && (
@@ -170,8 +193,8 @@ export default function OauthAuthorize({
             {readOnly && (
               <input type="hidden" name="reduce_to_read_only" value="1" />
             )}
-            {allowWrites && (
-              <input type="hidden" name="allow_writes" value="1" />
+            {canAllowWrites && (
+              <input type="hidden" name="write_access" value={writeAccess} />
             )}
             <Button
               type="submit"

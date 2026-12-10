@@ -124,6 +124,7 @@ class AppServiceProvider extends ServiceProvider
             McpTokenScope::READ => 'Look up apps, variable keys and rotation flags',
             McpTokenScope::WRITE => 'Flag secrets for rotation',
             CliEnvironment::SCOPE => 'Read the variable values of every app you can see, to sync them to this computer',
+            CliEnvironment::PROPOSE_SCOPE => 'Propose changes to variables, which someone approves in Envault before they apply',
             CliEnvironment::WRITE_SCOPE => 'Create environments and variables, and save new values, in apps you can edit',
         ]);
 
@@ -163,10 +164,11 @@ class AppServiceProvider extends ServiceProvider
 
             return inertia('auth/oauth-authorize', [
                 'client' => ['name' => $parameters['client']->name],
-                // Write access is offered as an opt-in checkbox, not listed as granted.
-                'canAllowWrites' => collect($parameters['scopes'])->contains(fn ($scope): bool => $scope->id === CliEnvironment::WRITE_SCOPE),
+                // Write access is offered as a choice (read only, propose, or
+                // change directly), not listed as granted.
+                'canAllowWrites' => collect($parameters['scopes'])->contains(fn ($scope): bool => in_array($scope->id, [CliEnvironment::WRITE_SCOPE, CliEnvironment::PROPOSE_SCOPE], true)),
                 'scopes' => collect($parameters['scopes'])
-                    ->reject(fn ($scope): bool => $scope->id === CliEnvironment::WRITE_SCOPE)
+                    ->reject(fn ($scope): bool => in_array($scope->id, [CliEnvironment::WRITE_SCOPE, CliEnvironment::PROPOSE_SCOPE], true))
                     ->map(fn ($scope): array => ['id' => $scope->id, 'description' => $scope->description])
                     ->values()
                     ->all(),

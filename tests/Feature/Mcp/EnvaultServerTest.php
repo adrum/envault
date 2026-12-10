@@ -277,7 +277,7 @@ it('never returns a stored value or echoes a raw secret from any tool', function
     }
 });
 
-it('generates and saves secrets without returning them', function () {
+it('queues generated secrets for approval, then generates them without returning them', function () {
     $collaboratorAdmin = User::factory()->create(['role' => UserRole::USER]);
     $this->billing->collaborators()->attach($collaboratorAdmin, ['role' => 'admin']);
     $private = mcpVariable($this->billing, $this->billingEnv, 'PASSPORT_PRIVATE_KEY', 'leaked-private-key');
@@ -291,25 +291,32 @@ it('generates and saves secrets without returning them', function () {
         ->json('result.structuredContent');
 
     expect(collect($proposal['will_generate'])->pluck('keys')->all())
-        ->toBe([['PASSPORT_PRIVATE_KEY', 'PASSPORT_PUBLIC_KEY'], ['MERCURE_JWT_SECRET']])
-        ->and($private->versions()->count())->toBe(1);
+        ->toBe([['PASSPORT_PRIVATE_KEY', 'PASSPORT_PUBLIC_KEY'], ['MERCURE_JWT_SECRET']]);
 
     $response = callTool('apply-secret-generation-tool', ['generation_id' => $proposal['generation_id']])
         ->assertOk()
-        ->assertJsonPath('result.isError', false);
+        ->assertJsonPath('result.isError', false)
+        ->assertJsonPath('result.structuredContent.queued_for_approval.0.keys', ['PASSPORT_PRIVATE_KEY', 'MERCURE_JWT_SECRET']);
+
+    // Nothing changes until someone approves it in the web app.
+    expect($private->versions()->count())->toBe(1)
+        ->and($jwt->versions()->count())->toBe(1);
+
+    $queued = \App\Models\Proposal::sole();
+    expect($queued->source)->toBe('mcp')->and($queued->proposed_by)->toBe($collaboratorAdmin->id);
+
+    auth()->forgetGuards();
+    $this->actingAs($collaboratorAdmin, 'web')->post("/proposals/{$queued->id}/approve")->assertRedirect();
 
     $newPrivate = $private->versions()->latest('id')->first()->value;
     $newJwt = $jwt->versions()->latest('id')->first()->value;
-    $newPublic = $this->billing->variables()->where('key', 'PASSPORT_PUBLIC_KEY')->first()->versions()->latest('id')->first()->value;
 
     expect($newJwt)->toMatch('/^[0-9a-f]{64}$/')
-        ->and($response->getContent())
-        ->not->toContain(substr($newJwt, 0, 16))
-        ->not->toContain('PRIVATE KEY')
-        ->and($response->json('result.structuredContent.saved.1.public_value'))->toBe($newPublic)
-        ->and(RotationRequest::sole()->resolution)->toBe(\App\Enums\RotationResolution::ROTATED);
-
-    expect(str_contains($newPrivate, 'PRIVATE KEY'))->toBeTrue();
+        ->and(str_contains($newPrivate, 'PRIVATE KEY'))->toBeTrue()
+        ->and($this->billing->variables()->where('key', 'PASSPORT_PUBLIC_KEY')->exists())->toBeTrue()
+        ->and($response->getContent())->not->toContain('PRIVATE KEY')
+        ->and(RotationRequest::sole()->resolution)->toBe(\App\Enums\RotationResolution::ROTATED)
+        ->and($queued->refresh()->status)->toBe('approved');
 });
 
 it('refuses to generate keys another service issues, or for people who cannot edit', function () {
@@ -340,5 +347,6 @@ it('only applies a proposal with the tool that made it', function () {
     expect(RotationRequest::count())->toBe(0)->and($jwt->versions()->count())->toBe(1);
 
     callTool('apply-secret-generation-tool', ['generation_id' => $generationId])->assertJsonPath('result.isError', false);
-    expect($jwt->versions()->count())->toBe(2);
+    expect($jwt->versions()->count())->toBe(1)
+        ->and(\App\Models\Proposal::sole()->items()->sole()->key)->toBe('JWT_SECRET');
 });

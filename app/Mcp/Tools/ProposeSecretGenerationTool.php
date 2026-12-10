@@ -13,7 +13,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use App\Actions\Variables\GenerateAndSaveSecrets;
 
-#[Description('Propose replacing variables with new values that Envault generates and saves itself, so no value ever passes through you. Writes nothing: it returns what would be generated (key pairs such as Passport\'s include every key in the pair) and a generation_id. Show the plan to the person, get an explicit yes, then call apply-secret-generation-tool. Works for values Envault can create (APP_KEY, passwords, JWT/HMAC secrets, framework secrets, Passport and VAPID key pairs); keys issued by another service (Stripe, AWS, API keys) are refused. Get variable_ids from list-variables-tool or match-secret-tool.')]
+#[Description('Propose replacing variables with new values that Envault generates itself, so no value ever passes through you. Writes nothing: it returns what would be generated (key pairs such as Passport\'s include every key in the pair) and a generation_id. Show the plan to the person, get an explicit yes, then call apply-secret-generation-tool, which submits it for approval in Envault. Works for values Envault can create (APP_KEY, passwords, JWT/HMAC secrets, framework secrets, Passport and VAPID key pairs); keys issued by another service (Stripe, AWS, API keys) are refused. Get variable_ids from list-variables-tool or match-secret-tool.')]
 class ProposeSecretGenerationTool extends Tool
 {
     use ResolvesVaultAccess;
@@ -93,7 +93,7 @@ class ProposeSecretGenerationTool extends Tool
             'will_generate' => $plan,
             'generation_id' => $proposals->store($access->user, $variableIds, 'generate', RotationProposals::KIND_GENERATE_SECRETS),
             'expires_in_minutes' => RotationProposals::TTL_MINUTES,
-            'next_step' => 'Show will_generate (including each note) to the person. Only after an explicit yes, call apply-secret-generation-tool with this generation_id.',
+            'next_step' => 'Show will_generate (including each note) to the person. Only after an explicit yes, call apply-secret-generation-tool with this generation_id. That queues the change for approval on the Proposals page; nothing changes until someone approves it there.',
         ]);
     }
 

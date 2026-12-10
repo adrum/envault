@@ -29,7 +29,7 @@ class FoundASecretPrompt extends Prompt
             3. Call propose-rotation-flags-tool with the hashes and a reason that says exactly where the secret was exposed (repo and commit, file path, log name, and so on).
             4. Show the person what will be flagged and the reason, and ask for an explicit yes. Do not apply without it.
             5. Call apply-rotation-flags-tool with the generation_id.
-            6. For flagged keys Envault can generate itself (APP_KEY, passwords, JWT secrets, Passport or VAPID key pairs: list-variables-tool shows generator.type value, password or pair), offer to replace them now: propose-secret-generation-tool, show the plan, get a yes, then apply-secret-generation-tool. You never see the new values. Remind the person to redeploy.
+            6. For flagged keys Envault can generate itself (APP_KEY, passwords, JWT secrets, Passport or VAPID key pairs: list-variables-tool shows generator.type value, password or pair), offer to replace them now: propose-secret-generation-tool, show the plan, get a yes, then apply-secret-generation-tool, which queues it for approval on Envault's Proposals page (share the review_url). You never see the new values. Remind the person to redeploy.
             7. For the rest, tell the person which keys to rotate in which app and environment. The flag clears itself once a new value is saved in Envault. If the secret also lives somewhere else (a git history, a CI log), mention that it should be cleaned up there too.
             TEXT);
     }

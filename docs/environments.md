@@ -23,11 +23,21 @@ envault envs create --app billing --type Staging
 envault import .env.example --app billing --env staging --generate
 ```
 
-This needs a CLI login approved with **Also allow changes**.
+This needs a CLI login approved to propose or make changes. Proposed changes wait on the **Proposals** page until someone who can edit the app approves them.
 
 ### Local development environments
 
 Admins can mark an environment type as **Local development** under Settings → Environment types. Developers can then send their local `.env` up to environments of that type with `envault push`. Other environments never accept a push, so a laptop's `.env` can't overwrite staging or production.
+
+### Environments that need approval
+
+Admins can also mark an environment type as **Changes need approval**. Changes from the CLI or an MCP client to environments of that type always wait on the **Proposals** page, even from logins allowed to make changes directly. Use it for production.
+
+### Proposals
+
+The **Proposals** page lists changes from the CLI and MCP clients that are waiting for approval, grouped by app and environment, with the history of reviewed ones: who proposed each change, who approved or rejected it, and what was applied. Anyone who can edit an app's variables can review its proposals, including the person who proposed them.
+
+Values stay hidden until the reviewer shows them. You can approve everything, only the changes you tick, or reject the proposal with a note. Values Envault generates are only created on approval, and a change to a variable that was edited after it was proposed is skipped instead of overwriting the newer value. Proposals expire after 7 days.
 
 ### Switching between environments
 

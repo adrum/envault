@@ -39,7 +39,7 @@ When you find an exposed secret, follow the envault MCP's found-a-secret-prompt:
 | `match-secret-tool` | Finds which variable a leaked value belongs to from its SHA-256, and whether it's still the live value |
 | `list-rotation-requests-tool` | Open rotation flags |
 | `propose-rotation-flags-tool`, `apply-rotation-flags-tool` | Flag secrets for rotation |
-| `propose-secret-generation-tool`, `apply-secret-generation-tool` | Replace secrets with values Envault generates and saves itself |
+| `propose-secret-generation-tool`, `apply-secret-generation-tool` | Replace secrets with values Envault generates itself. Applying queues the change on the **Proposals** page; the values are only generated when someone approves it there. |
 
 Every change takes two steps: the agent proposes it, shows you the plan, and applies it only after you agree. A proposal works once, only for the person who made it, and expires after 15 minutes.
 

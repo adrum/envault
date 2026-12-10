@@ -197,18 +197,51 @@ test('an environment can be created by type', function () {
     $this->getJson('/api/v2/environment-types')->assertOk()->assertJsonFragment(['name' => 'QA', 'is_local' => false]);
 });
 
-test('check compares hashes and never returns a value', function () {
-    $this->billingEnvironment->variables()->where('key', 'DB_PASSWORD')->first()->versions()->create(['value' => 'right']);
-    Passport::actingAs($this->member, ['cli:read']);
+function testValue(string $key, string $candidate): Illuminate\Testing\TestResponse
+{
+    return test()->postJson(cliEnvironmentUrl('/variables/' . $key . '/test'), ['sha256' => hash('sha256', $candidate)]);
+}
 
-    $response = $this->postJson(cliEnvironmentUrl('/check'), ['checks' => [
-        'DB_PASSWORD' => hash('sha256', 'right'),
-        'NOPE' => hash('sha256', 'x'),
-    ]])->assertOk()->assertJsonPath('results', ['DB_PASSWORD' => 'match', 'NOPE' => 'missing']);
+test('test answers match, no match, missing or empty, never a value', function () {
+    $this->billing->variables()->create(['key' => 'BLANK', 'environment_id' => $this->billingEnvironment->id])->versions()->create(['value' => '']);
+    Passport::actingAs($this->owner, ['cli:read', 'cli:write']);
 
-    expect($response->getContent())->not->toContain('right"');
+    $match = testValue('DB_PASSWORD', 'old-secret')->assertOk()->assertJsonPath('result', 'match');
+    testValue('DB_PASSWORD', 'guess')->assertJsonPath('result', 'no_match');
+    testValue('NOPE', 'x')->assertJsonPath('result', 'missing');
+    testValue('BLANK', 'x')->assertJsonPath('result', 'empty');
 
-    $this->postJson(cliEnvironmentUrl('/check'), ['checks' => ['DB_PASSWORD' => hash('sha256', 'old-secret')]])
-        ->assertJsonPath('results.DB_PASSWORD', 'mismatch');
-    $this->postJson(cliEnvironmentUrl('/check'), ['checks' => ['DB_PASSWORD' => 'right']])->assertUnprocessable();
+    expect($match->getContent())->not->toContain('old-secret');
+    $this->postJson(cliEnvironmentUrl('/variables/DB_PASSWORD/test'), ['sha256' => 'old-secret'])->assertUnprocessable();
+});
+
+test('test is logged without the value or its hash', function () {
+    Passport::actingAs($this->owner, ['cli:read', 'cli:write']);
+
+    testValue('DB_PASSWORD', 'old-secret');
+
+    $entry = \App\Models\LogEntry::where('action', 'tested_value')->latest('id')->first();
+    expect($entry->description)->toContain('DB_PASSWORD')->toContain('match')
+        ->and($entry->description)->not->toContain('old-secret')
+        ->and($entry->description)->not->toContain(hash('sha256', 'old-secret'))
+        ->and($entry->user_id)->toBe($this->owner->id);
+});
+
+test('test needs permission to change the variable', function () {
+    Passport::actingAs($this->member, ['cli:read', 'cli:write']);
+    testValue('DB_PASSWORD', 'old-secret')->assertForbidden();
+
+    Passport::actingAs($this->owner, ['cli:read']);
+    testValue('DB_PASSWORD', 'old-secret')->assertForbidden();
+});
+
+test('test is rate limited per key', function () {
+    Passport::actingAs($this->owner, ['cli:read', 'cli:write']);
+
+    foreach (range(1, 5) as $try) {
+        testValue('DB_PASSWORD', "guess-{$try}")->assertOk();
+    }
+
+    testValue('DB_PASSWORD', 'old-secret')->assertStatus(429);
+    testValue('NOPE', 'x')->assertOk();
 });

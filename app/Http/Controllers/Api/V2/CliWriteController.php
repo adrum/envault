@@ -15,7 +15,9 @@ use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use App\Support\Webhooks\WebhookEvents;
 use App\Actions\Variables\CreateVariable;
+use App\Support\Rotation\SecretFingerprint;
 use App\Support\Webhooks\WebhookDispatcher;
+use Illuminate\Support\Facades\RateLimiter;
 use App\Actions\Variables\SaveVariableValue;
 use App\Actions\Variables\GenerateAndSaveSecrets;
 
@@ -106,6 +108,73 @@ class CliWriteController extends Controller
         $this->dispatchUpdated($model, $resolved, $user, $variable);
 
         return response()->json(['key' => $key, 'created' => false]);
+    }
+
+    /** Tests allowed per person, app, environment and key, per minute and per day. */
+    private const TESTS_PER_MINUTE = 5;
+
+    private const TESTS_PER_DAY = 100;
+
+    /**
+     * Whether a variable holds an expected value, answering only match,
+     * no_match, missing or empty. The CLI sends the SHA-256 of the expected
+     * value, hashed on the client, so the value itself never reaches the
+     * server, its logs or this response; it is compared in constant time
+     * through the keyed fingerprint stored with every value.
+     *
+     * A yes/no answer can be used to guess weak values one try at a time, so
+     * it needs the same permission as saving the value, is rate limited per
+     * key, and every test is written to the activity log (without the hash).
+     */
+    public function test(Request $request, SecretFingerprint $fingerprints, string $app, string $environment, string $key): JsonResponse
+    {
+        [$model, $resolved] = $this->target($request, $app, $environment);
+
+        $validated = validator(['key' => $key, ...$request->only('sha256')], [
+            'key' => self::KEY_RULES,
+            'sha256' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/i'],
+        ], [
+            'sha256.regex' => 'Send the SHA-256 hex digest of the expected value, hashed locally; never the value itself.',
+        ])->validate();
+
+        /** @var User $user */
+        $user = $request->user();
+        $variable = $this->activeVariable($resolved, $key);
+
+        $variable === null
+            ? $this->authorize('createVariable', $model)
+            : $this->authorize('update', $variable);
+
+        $limiter = "cli-test:{$user->id}:{$model->id}:{$resolved->id}:{$key}";
+        foreach ([[self::TESTS_PER_MINUTE, 60, 'minute'], [self::TESTS_PER_DAY, 86400, 'day']] as [$limit, $decay, $period]) {
+            if (RateLimiter::tooManyAttempts("{$limiter}:{$period}", $limit)) {
+                return response()->json([
+                    'message' => "Too many tests of {$key}. Try again in " . RateLimiter::availableIn("{$limiter}:{$period}") . ' seconds.',
+                ], 429);
+            }
+        }
+        RateLimiter::hit("{$limiter}:minute", 60);
+        RateLimiter::hit("{$limiter}:day", 86400);
+
+        $latest = $variable?->versions()->latest('id')->first();
+        $stored = $latest === null ? null : ($latest->fingerprint ?? $fingerprints->forValue((string) $latest->value));
+
+        $result = match (true) {
+            $variable === null => 'missing',
+            $stored === null || hash_equals($stored, $fingerprints->forValue('')) => 'empty',
+            hash_equals($stored, $fingerprints->forDigest($validated['sha256'])) => 'match',
+            default => 'no_match',
+        };
+
+        LogEntry::create([
+            'action' => 'tested_value',
+            'description' => "Tested the value of \"{$key}\" in \"{$model->name}\" ({$resolved->label}): " . str_replace('_', ' ', $result),
+            'loggable_type' => $variable !== null ? 'variable' : 'app',
+            'loggable_id' => $variable !== null ? $variable->id : $model->id,
+            'user_id' => $user->id,
+        ]);
+
+        return response()->json(['key' => $key, 'result' => $result]);
     }
 
     /**

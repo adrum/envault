@@ -26,13 +26,13 @@ Route::prefix('v2')
         Route::get('apps', [CliController::class, 'apps']);
         Route::get('apps/{app}/environments/{environment}/variables', [CliController::class, 'variables']);
         Route::get('apps/{app}/environments/{environment}/keys', [CliController::class, 'keys']);
-        Route::post('apps/{app}/environments/{environment}/check', [CliController::class, 'check']);
         Route::get('environment-types', [CliController::class, 'environmentTypes']);
 
         // Changes need cli:write, which the person opts into when approving the sign-in.
         Route::middleware(CheckToken::using(CliEnvironment::WRITE_SCOPE))->group(function () {
             Route::post('apps/{app}/environments', [CliWriteController::class, 'createEnvironment']);
             Route::put('apps/{app}/environments/{environment}/variables/{key}', [CliWriteController::class, 'set']);
+            Route::post('apps/{app}/environments/{environment}/variables/{key}/test', [CliWriteController::class, 'test']);
             Route::post('apps/{app}/environments/{environment}/generate', [CliWriteController::class, 'generate']);
             Route::post('apps/{app}/environments/{environment}/import', [CliWriteController::class, 'import']);
             Route::post('apps/{app}/environments/{environment}/push', [CliWriteController::class, 'push']);

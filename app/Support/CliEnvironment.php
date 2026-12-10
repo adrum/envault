@@ -26,27 +26,13 @@ class CliEnvironment
     public const SCOPE = 'cli:read';
 
     /**
-     * Whether an OAuth client may be granted SCOPE: the Envault CLI's own
-     * device-flow client, or (for CLI 0.3 and 0.4, which sign in through a
-     * loopback callback) a client redirecting to the signing-in computer.
+     * Whether an OAuth client may be granted SCOPE: only the Envault CLI's own
+     * device-flow client. Clients that register through MCP's dynamic
+     * registration never can, whatever they redirect to.
      */
-    public static function mayReadValues(?string $clientId, ?string $redirectUri = null): bool
+    public static function mayReadValues(?string $clientId): bool
     {
-        return CliOAuthClient::is($clientId) || self::isLoopbackRedirect($redirectUri);
-    }
-
-    /**
-     * Whether an OAuth redirect URI lands on the signing-in computer itself,
-     * as the CLI's sign-in does. Hosted connectors redirect elsewhere.
-     */
-    public static function isLoopbackRedirect(?string $redirectUri): bool
-    {
-        $parts = parse_url((string) $redirectUri);
-
-        return is_array($parts)
-            && ($parts['scheme'] ?? null) === 'http'
-            && !isset($parts['user'], $parts['pass'])
-            && in_array($parts['host'] ?? null, ['localhost', '127.0.0.1', '[::1]'], true);
+        return CliOAuthClient::is($clientId);
     }
 
     public static function ability(Environment $environment): string

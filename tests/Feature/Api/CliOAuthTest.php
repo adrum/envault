@@ -88,34 +88,19 @@ test('MCP discovery does not advertise the CLI scope', function () {
     expect($this->getJson('/.well-known/oauth-authorization-server/mcp')->json('scopes_supported'))->not->toContain('cli:read');
 });
 
-test('the CLI signs in through the browser and can then read values', function () {
+test('a browser sign-in redirecting to this computer cannot read values', function () {
     $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('Envault CLI', [CLI_CALLBACK], confidential: false);
-    $pkce = cliPkce();
 
     $this->actingAs($this->collaborator)
-        ->get(cliAuthorizeUrl($client->id, CLI_CALLBACK, $pkce['challenge']))
+        ->get(cliAuthorizeUrl($client->id, CLI_CALLBACK, cliPkce()['challenge']))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('auth/oauth-authorize')
             ->where('readsValues', true)
-            ->where('valuesRefused', false)
-            ->where('canReduceToReadOnly', false));
+            ->where('valuesRefused', true));
 
-    $approval = $this->actingAs($this->collaborator)->post('/oauth/authorize', ['auth_token' => session('authToken')]);
-    parse_str((string) parse_url($approval->headers->get('Location'), PHP_URL_QUERY), $query);
-
-    $token = $this->postJson('/oauth/token', [
-        'grant_type' => 'authorization_code',
-        'client_id' => $client->id,
-        'redirect_uri' => CLI_CALLBACK,
-        'code_verifier' => $pkce['verifier'],
-        'code' => $query['code'],
-    ])->assertOk()->json('access_token');
-
-    auth()->forgetGuards();
-
-    $this->withToken($token)->getJson('/api/v2/user')->assertOk()->assertJsonPath('email', $this->collaborator->email);
-    $this->withToken($token)->getJson('/api/v2/apps')->assertOk()->assertJsonCount(1, 'apps');
+    $this->actingAs($this->collaborator)
+        ->post('/oauth/authorize', ['auth_token' => session('authToken')])
+        ->assertForbidden();
 });
 
 test('a hosted client asking to read values cannot be approved', function () {

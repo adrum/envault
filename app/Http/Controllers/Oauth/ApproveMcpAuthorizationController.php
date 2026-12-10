@@ -31,12 +31,13 @@ class ApproveMcpAuthorizationController extends ApproveAuthorizationController
         $requestsValues = collect($authRequest->getScopes())
             ->contains(fn ($scope): bool => $scope->getIdentifier() === CliEnvironment::SCOPE);
 
-        // Reading values is for the CLI on this computer only, never a hosted
-        // connector, whatever it asks for and whoever clicks approve.
+        // Reading values is for the Envault CLI's own client only, which signs
+        // in with the device flow, never through this one, whatever a client
+        // asks for and whoever clicks approve.
         abort_if(
-            $requestsValues && !CliEnvironment::isLoopbackRedirect($authRequest->getRedirectUri()),
+            $requestsValues && !CliEnvironment::mayReadValues($authRequest->getClient()->getIdentifier()),
             403,
-            'Only the Envault CLI on your own computer can be given access to variable values.',
+            'Only the Envault CLI can be given access to variable values.',
         );
 
         if ($request->boolean('reduce_to_read_only')) {

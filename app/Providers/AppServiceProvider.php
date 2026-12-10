@@ -141,7 +141,7 @@ class AppServiceProvider extends ServiceProvider
                     && !$requestedScopeIds->contains(CliEnvironment::SCOPE),
                 'readsValues' => $requestedScopeIds->contains(CliEnvironment::SCOPE),
                 'valuesRefused' => $requestedScopeIds->contains(CliEnvironment::SCOPE)
-                    && !CliEnvironment::isLoopbackRedirect($parameters['request']->query('redirect_uri')),
+                    && !CliEnvironment::mayReadValues($parameters['client']->getKey()),
                 'action' => '/oauth/authorize',
                 'userCode' => null,
                 'authToken' => $parameters['authToken'],

@@ -16,6 +16,19 @@ From your app’s page, click the “+” button next to the environment tabs. C
 
 Some environment types may be limited to a fixed number of instances per app. If a type has reached its limit, it will not be available to select.
 
+You can also create and fill an environment from the terminal with the [Envault CLI](https://adrum.github.io/envault-cli/commands.html#managing-environments-and-variables), without seeing any values. For example, to create one and add the keys from your `.env.example`, generating secrets Envault knows how to make:
+
+```sh
+envault envs create --app billing --type Staging
+envault import .env.example --app billing --env staging --generate
+```
+
+This needs a CLI login approved with **Also allow changes**.
+
+### Local development environments
+
+Admins can mark an environment type as **Local development** under Settings → Environment types. Developers can then send their local `.env` up to environments of that type with `envault push`. Other environments never accept a push, so a laptop's `.env` can't overwrite staging or production.
+
 ### Switching between environments
 
 Each environment has its own tab at the top of your app’s page. Click a tab to view and manage the variables for that environment. Variables are scoped to a single environment — adding or updating a variable in one environment will not affect the others.

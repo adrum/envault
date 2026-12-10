@@ -33,6 +33,7 @@ import {
   Group,
   Modal,
   NumberInput,
+  Switch,
   Text,
   TextInput,
   Tooltip,
@@ -45,6 +46,7 @@ type EnvironmentTypeData = {
   name: string;
   color: string;
   per_app_limit: number | null;
+  is_local: boolean;
   sort_order: number;
 };
 
@@ -150,6 +152,11 @@ function SortableTypeRow({
                 ? `${type.per_app_limit} per app`
                 : "Unlimited"}
           </Text>
+          {type.is_local && (
+            <Badge size="xs" variant="outline" color="gray">
+              Local
+            </Badge>
+          )}
         </div>
         <Group gap={4}>
           <ActionIcon variant="subtle" size="sm" onClick={() => onEdit(type)}>
@@ -191,6 +198,7 @@ export default function EnvironmentTypes({
   const [editName, setEditName] = useState("");
   const [editColor, setEditColor] = useState("");
   const [editLimit, setEditLimit] = useState<number | "">("");
+  const [editIsLocal, setEditIsLocal] = useState(false);
   const [deleteType, setDeleteType] = useState<EnvironmentTypeData | null>(
     null,
   );
@@ -251,6 +259,7 @@ export default function EnvironmentTypes({
         name: editName,
         color: editColor,
         per_app_limit: editLimit || null,
+        is_local: editIsLocal,
       },
       {
         onSuccess: () => {
@@ -280,6 +289,7 @@ export default function EnvironmentTypes({
     setEditName(type.name);
     setEditColor(type.color);
     setEditLimit(type.per_app_limit ?? "");
+    setEditIsLocal(type.is_local);
     setEditType(type);
   };
 
@@ -376,6 +386,12 @@ export default function EnvironmentTypes({
             min={1}
             value={editLimit}
             onChange={(v) => setEditLimit(v as number | "")}
+          />
+          <Switch
+            label="Local development"
+            description="Developers can send their local .env up to environments of this type with envault push."
+            checked={editIsLocal}
+            onChange={(e) => setEditIsLocal(e.currentTarget.checked)}
           />
           <Group justify="flex-end">
             <Button variant="outline" onClick={() => setEditType(null)}>

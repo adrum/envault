@@ -28,6 +28,7 @@ class EnvironmentTypeController extends Controller
             'name' => ['required', 'string', 'max:255', 'unique:environment_types,name'],
             'color' => ['required', 'string', 'max:50'],
             'per_app_limit' => ['nullable', 'integer', 'min:1'],
+            'is_local' => ['sometimes', 'boolean'],
         ]);
 
         $maxOrder = EnvironmentType::max('sort_order') ?? -1;
@@ -50,6 +51,7 @@ class EnvironmentTypeController extends Controller
             'name' => ['required', 'string', 'max:255', 'unique:environment_types,name,' . $environmentType->id],
             'color' => ['required', 'string', 'max:50'],
             'per_app_limit' => ['nullable', 'integer', 'min:1'],
+            'is_local' => ['sometimes', 'boolean'],
         ]);
 
         $environmentType->update($validated);

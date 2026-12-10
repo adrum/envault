@@ -12,6 +12,14 @@ class EnvironmentType extends Model
 
     protected $guarded = [];
 
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'is_local' => 'boolean',
+        ];
+    }
+
     /** @return HasMany<Environment, $this> */
     public function environments(): HasMany
     {

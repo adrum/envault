@@ -26,6 +26,7 @@ Route::prefix('v2')
         Route::get('apps', [CliController::class, 'apps']);
         Route::get('apps/{app}/environments/{environment}/variables', [CliController::class, 'variables']);
         Route::get('apps/{app}/environments/{environment}/keys', [CliController::class, 'keys']);
+        Route::post('apps/{app}/environments/{environment}/check', [CliController::class, 'check']);
         Route::get('environment-types', [CliController::class, 'environmentTypes']);
 
         // Changes need cli:write, which the person opts into when approving the sign-in.

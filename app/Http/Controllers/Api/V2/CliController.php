@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\Eloquent\Builder;
+use App\Support\Rotation\SecretFingerprint;
 use App\Actions\Variables\GenerateAndSaveSecrets;
 
 /**
@@ -119,6 +120,48 @@ class CliController extends Controller
             ]);
 
         return response()->json(['apps' => $apps]);
+    }
+
+    /**
+     * Whether variables hold an expected value, without either side seeing the
+     * other's: the CLI sends the SHA-256 of what it expects, hashed locally,
+     * and gets back only match, mismatch or missing per key. Compared through
+     * the same keyed fingerprint as rotation matching, so the stored value is
+     * only decrypted when its fingerprint is missing.
+     */
+    public function check(Request $request, SecretFingerprint $fingerprints, string $app, string $environment): JsonResponse
+    {
+        [, $resolved] = $this->target($request, $app, $environment);
+
+        $validated = $request->validate([
+            'checks' => ['required', 'array', 'min:1', 'max:50'],
+            'checks.*' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/i'],
+        ], [
+            'checks.*.regex' => 'Send the SHA-256 hex digest of the expected value, hashed locally; never the value itself.',
+        ]);
+
+        $variables = $resolved->variables()
+            ->where('is_commented', false)
+            ->whereIn('key', array_map('strval', array_keys($validated['checks'])))
+            ->with(['versions' => fn ($query) => $query->latest('id')->limit(1)])
+            ->get()
+            ->keyBy('key');
+
+        $results = collect($validated['checks'])->map(function (string $digest, int|string $key) use ($variables, $fingerprints): string {
+            /** @var Variable|null $variable */
+            $variable = $variables->get((string) $key);
+            $latest = $variable?->versions->first();
+
+            if ($latest === null) {
+                return 'missing';
+            }
+
+            $stored = $latest->fingerprint ?? $fingerprints->forValue((string) $latest->value);
+
+            return hash_equals($stored, $fingerprints->forDigest($digest)) ? 'match' : 'mismatch';
+        });
+
+        return response()->json(['results' => $results]);
     }
 
     /**

@@ -196,3 +196,19 @@ test('an environment can be created by type', function () {
 
     $this->getJson('/api/v2/environment-types')->assertOk()->assertJsonFragment(['name' => 'QA', 'is_local' => false]);
 });
+
+test('check compares hashes and never returns a value', function () {
+    $this->billingEnvironment->variables()->where('key', 'DB_PASSWORD')->first()->versions()->create(['value' => 'right']);
+    Passport::actingAs($this->member, ['cli:read']);
+
+    $response = $this->postJson(cliEnvironmentUrl('/check'), ['checks' => [
+        'DB_PASSWORD' => hash('sha256', 'right'),
+        'NOPE' => hash('sha256', 'x'),
+    ]])->assertOk()->assertJsonPath('results', ['DB_PASSWORD' => 'match', 'NOPE' => 'missing']);
+
+    expect($response->getContent())->not->toContain('right"');
+
+    $this->postJson(cliEnvironmentUrl('/check'), ['checks' => ['DB_PASSWORD' => hash('sha256', 'old-secret')]])
+        ->assertJsonPath('results.DB_PASSWORD', 'mismatch');
+    $this->postJson(cliEnvironmentUrl('/check'), ['checks' => ['DB_PASSWORD' => 'right']])->assertUnprocessable();
+});

@@ -139,6 +139,7 @@ test('the CLI learns how to sign in without a token', function () {
     $first = $this->getJson('/api/v2/cli')
         ->assertOk()
         ->assertJsonPath('scope', 'cli:read cli:propose cli:write')
+        ->assertJsonPath('server_version', config('app.version'))
         ->assertJsonPath('device_authorization_endpoint', url('/oauth/device/code'))
         ->assertJsonPath('verification_uri', url('/oauth/device'))
         ->json('client_id');

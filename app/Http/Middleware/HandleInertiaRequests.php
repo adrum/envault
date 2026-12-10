@@ -44,6 +44,7 @@ class HandleInertiaRequests extends Middleware
             ...Inertia::getShared(),
             ...parent::share($request),
             'name' => config('app.name'),
+            'version' => config('app.version'),
             'auth' => [
                 'user' => $user?->append(['name', 'two_factor_enabled', 'has_password']),
             ],

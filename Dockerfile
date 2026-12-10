@@ -172,6 +172,12 @@ COPY . .
 RUN chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R ug+rwX storage bootstrap/cache
 
+# The release this image was built from (e.g. 3.12.0, or main-<sha>), shown
+# in the web app's footer and to the CLI. Set late so it doesn't bust the
+# layer cache.
+ARG ENVAULT_VERSION=dev
+ENV ENVAULT_VERSION=${ENVAULT_VERSION}
+
 EXPOSE 80 443 443/udp
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \

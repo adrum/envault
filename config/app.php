@@ -17,6 +17,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Envault Version
+    |--------------------------------------------------------------------------
+    |
+    | The release this copy of Envault runs, baked into the Docker image when
+    | it's built (3.12.0 for a release, main-<sha> for other builds). "dev"
+    | when running from a checkout.
+    |
+    */
+
+    'version' => env('ENVAULT_VERSION', 'dev'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
     |

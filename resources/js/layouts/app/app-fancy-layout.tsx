@@ -65,7 +65,7 @@ export default function AppFancyLayout({
   headerAction?: React.ReactNode;
 }>) {
   const [opened, { toggle, close }] = useDisclosure();
-  const { auth, can } = usePage().props;
+  const { auth, can, version } = usePage().props;
   const cleanup = useMobileNavigation();
   const pathname =
     typeof window !== "undefined" ? window.location.pathname : "";
@@ -243,6 +243,23 @@ export default function AppFancyLayout({
         <Container size="md" className="px-4 py-6 sm:px-6">
           <Text size="sm" c="dimmed">
             &copy; Envault {new Date().getFullYear()}
+            {version && (
+              <>
+                {" · "}
+                {/^\d+\.\d+\.\d+$/.test(version) ? (
+                  <a
+                    href={`https://github.com/adrum/envault/releases/tag/v${version}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:underline"
+                  >
+                    v{version}
+                  </a>
+                ) : (
+                  <span>{version}</span>
+                )}
+              </>
+            )}
           </Text>
         </Container>
       </AppShell.Main>

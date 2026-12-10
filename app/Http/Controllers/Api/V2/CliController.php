@@ -32,6 +32,7 @@ class CliController extends Controller
     {
         return response()->json([
             'client_id' => CliOAuthClient::get()->getKey(),
+            'server_version' => config('app.version'),
             // Every scope this server knows, so the CLI only asks for those.
             'scope' => implode(' ', CliEnvironment::SCOPES),
             'device_authorization_endpoint' => route('passport.device.code'),
